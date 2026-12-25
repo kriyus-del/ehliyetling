@@ -119,6 +119,7 @@ export interface UserSettings {
   reminderMinute: number;
   dailyGoalMinutes: number;
   examDateIso: string | null;
+  developerMode?: boolean;
 }
 
 export interface UserProgress {

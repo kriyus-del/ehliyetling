@@ -70,6 +70,7 @@ export const DEFAULT_PROGRESS: UserProgress = {
     reminderMinute: 0,
     dailyGoalMinutes: 10,
     examDateIso: null,
+    developerMode: false,
   },
 };
 
@@ -151,6 +152,9 @@ interface AppContextValue {
   recordSpeedRound: (score: number) => void;
   toggleDrivingCheckItem: (itemId: string) => void;
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
+  runDevAction: (
+    action: 'unlock_all_lessons' | 'add_xp_streak' | 'seed_exams' | 'open_onboarding'
+  ) => void;
   exportBackupJson: () => string;
   importBackupJson: (jsonStr: string) => { ok: boolean; error?: string };
   resetAllProgress: () => void;
@@ -539,6 +543,123 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [persist]
   );
 
+  const runDevAction = useCallback(
+    (action: 'unlock_all_lessons' | 'add_xp_streak' | 'seed_exams' | 'open_onboarding') => {
+      persist((p) => {
+        const now = new Date().toISOString();
+        if (action === 'unlock_all_lessons') {
+          const completed = { ...p.completedLessons };
+          LEARNING_UNITS.forEach((u) =>
+            u.lessons.forEach((l) => {
+              completed[l.id] = { stars: 3, bestScore: 1, completedAt: now };
+            })
+          );
+          const next = { ...p, completedLessons: completed, hearts: p.maxHearts };
+          return { ...next, unlockedAchievements: evaluateAchievements(next) };
+        }
+        if (action === 'add_xp_streak') {
+          const nextStreak = Math.max(p.streak + 7, 7);
+          const next = {
+            ...p,
+            xp: p.xp + 500,
+            streak: nextStreak,
+            bestStreak: Math.max(p.bestStreak, nextStreak),
+            hearts: p.maxHearts,
+          };
+          return { ...next, unlockedAchievements: evaluateAchievements(next) };
+        }
+        if (action === 'seed_exams') {
+          const d1 = new Date(Date.now() - 4 * 86400000).toISOString();
+          const d2 = new Date(Date.now() - 2 * 86400000).toISOString();
+          const samples: ExamAttempt[] = [
+            {
+              id: `dev_ex_${Date.now()}_3`,
+              dateIso: now,
+              mode: 'meb50',
+              score: 88,
+              passed: true,
+              correctCount: 44,
+              wrongCount: 6,
+              emptyCount: 0,
+              totalQuestions: 50,
+              durationSeconds: 1420,
+              subjectBreakdown: {
+                ilkyardim: { correct: 11, total: 12 },
+                trafik: { correct: 20, total: 23 },
+                motor: { correct: 8, total: 9 },
+                adab: { correct: 5, total: 6 },
+              },
+            },
+            {
+              id: `dev_ex_${Date.now()}_2`,
+              dateIso: d2,
+              mode: 'meb50',
+              score: 76,
+              passed: true,
+              correctCount: 38,
+              wrongCount: 12,
+              emptyCount: 0,
+              totalQuestions: 50,
+              durationSeconds: 1650,
+              subjectBreakdown: {
+                ilkyardim: { correct: 9, total: 12 },
+                trafik: { correct: 18, total: 23 },
+                motor: { correct: 6, total: 9 },
+                adab: { correct: 5, total: 6 },
+              },
+            },
+            {
+              id: `dev_ex_${Date.now()}_1`,
+              dateIso: d1,
+              mode: 'meb50',
+              score: 64,
+              passed: false,
+              correctCount: 32,
+              wrongCount: 16,
+              emptyCount: 2,
+              totalQuestions: 50,
+              durationSeconds: 1890,
+              subjectBreakdown: {
+                ilkyardim: { correct: 7, total: 12 },
+                trafik: { correct: 15, total: 23 },
+                motor: { correct: 5, total: 9 },
+                adab: { correct: 5, total: 6 },
+              },
+            },
+          ];
+          const next = {
+            ...p,
+            totalAnswered: Math.max(p.totalAnswered, 60),
+            totalCorrect: Math.max(p.totalCorrect, 48),
+            subjectStats: {
+              trafik: {
+                answered: Math.max(p.subjectStats.trafik.answered, 23),
+                correct: Math.max(p.subjectStats.trafik.correct, 19),
+              },
+              ilkyardim: {
+                answered: Math.max(p.subjectStats.ilkyardim.answered, 12),
+                correct: Math.max(p.subjectStats.ilkyardim.correct, 10),
+              },
+              motor: {
+                answered: Math.max(p.subjectStats.motor.answered, 9),
+                correct: Math.max(p.subjectStats.motor.correct, 7),
+              },
+              adab: {
+                answered: Math.max(p.subjectStats.adab.answered, 6),
+                correct: Math.max(p.subjectStats.adab.correct, 5),
+              },
+            },
+            examHistory: [...samples, ...p.examHistory].slice(0, 30),
+          };
+          return { ...next, unlockedAchievements: evaluateAchievements(next) };
+        }
+        // open_onboarding
+        return { ...p, onboardingDone: false };
+      });
+    },
+    [persist]
+  );
+
   const resetAllProgress = useCallback(() => {
     persist(() => ({
       ...DEFAULT_PROGRESS,
@@ -567,6 +688,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordSpeedRound,
       toggleDrivingCheckItem,
       updateSettings,
+      runDevAction,
       exportBackupJson,
       importBackupJson,
       resetAllProgress,
@@ -590,6 +712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordSpeedRound,
       toggleDrivingCheckItem,
       updateSettings,
+      runDevAction,
       exportBackupJson,
       importBackupJson,
       resetAllProgress,

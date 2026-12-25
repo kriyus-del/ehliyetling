@@ -198,13 +198,15 @@ export const LessonQuizScreen: React.FC = () => {
   const current = questions[index];
   const isCorrect = selected === current.correctIndex;
   const isBookmarked = progress.bookmarkedQuestionIds.includes(current.id);
+  const devMode = !!progress.settings.developerMode;
   const enforceFailRule =
-    mode === 'lesson' ||
-    mode === 'signs' ||
-    mode === 'dashboard' ||
-    mode === 'weakest' ||
-    mode === 'mixed' ||
-    mode === 'challenge';
+    !devMode &&
+    (mode === 'lesson' ||
+      mode === 'signs' ||
+      mode === 'dashboard' ||
+      mode === 'weakest' ||
+      mode === 'mixed' ||
+      mode === 'challenge');
 
   const handleCheck = () => {
     if (selected === null) return;
@@ -225,7 +227,7 @@ export const LessonQuizScreen: React.FC = () => {
     } else {
       setCombo(0);
       setSessionMistakes((m) => m + 1);
-      if (mode === 'lesson') {
+      if (mode === 'lesson' && !devMode) {
         spendHeart();
       }
       playSound('wrong', soundOn);

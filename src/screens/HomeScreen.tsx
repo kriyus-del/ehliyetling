@@ -37,6 +37,7 @@ export const HomeScreen: React.FC = () => {
 
   const hapticsOn = progress.settings.hapticsEnabled;
   const soundOn = progress.settings.soundEnabled;
+  const devMode = !!progress.settings.developerMode;
 
   const daysUntilExam = (() => {
     if (!progress.settings.examDateIso) return null;
@@ -48,7 +49,7 @@ export const HomeScreen: React.FC = () => {
   const completedLessonsCount = allLessons.filter(
     (l) => !!progress.completedLessons[l.id]
   ).length;
-  const allLessonsCompleted = completedLessonsCount >= allLessons.length;
+  const allLessonsCompleted = devMode || completedLessonsCount >= allLessons.length;
 
   const firstIncompleteIndex = allLessons.findIndex(
     (l) => !progress.completedLessons[l.id]
@@ -103,7 +104,7 @@ export const HomeScreen: React.FC = () => {
 
     triggerTapHaptic(hapticsOn);
     playSound('tap', soundOn);
-    if (progress.hearts <= 0) {
+    if (!devMode && progress.hearts <= 0) {
       Alert.alert(
         'Canın Kalmadı! ❤️',
         'Canlarını şimdi doldurup derse devam edebilirsin.',
@@ -251,6 +252,11 @@ export const HomeScreen: React.FC = () => {
         <View style={styles.brandRow}>
           <PatiMascot mood={progress.streak >= 3 ? 'cool' : 'happy'} size={34} />
           <Text style={[styles.brandName, { color: theme.text }]}>Ehliyetling</Text>
+          {devMode && (
+            <View style={{ backgroundColor: '#7C3AED', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 9.5, fontWeight: '900' }}>DEV</Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.statsRow}>
@@ -278,7 +284,9 @@ export const HomeScreen: React.FC = () => {
             style={[styles.statBadge, { backgroundColor: theme.surfaceAlt }]}
           >
             <Ionicons name="heart" size={16} color="#FF4B4B" />
-            <Text style={[styles.statText, { color: '#FF4B4B' }]}>{progress.hearts}</Text>
+            <Text style={[styles.statText, { color: '#FF4B4B' }]}>
+              {devMode ? '∞' : progress.hearts}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -521,7 +529,7 @@ export const HomeScreen: React.FC = () => {
                   const completion = progress.completedLessons[lesson.id];
                   const prevDone =
                     globalIdx === 0 || !!progress.completedLessons[allLessons[globalIdx - 1].id];
-                  const isUnlocked = prevDone || !!completion;
+                  const isUnlocked = devMode || prevDone || !!completion;
                   const isCurrent = globalIdx === firstIncompleteIndex;
 
                   return (

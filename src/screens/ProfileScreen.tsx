@@ -42,6 +42,7 @@ export const ProfileScreen: React.FC = () => {
     readinessScore,
     setDisplayName,
     updateSettings,
+    runDevAction,
     exportBackupJson,
     importBackupJson,
     resetAllProgress,
@@ -52,6 +53,31 @@ export const ProfileScreen: React.FC = () => {
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(progress.displayName);
   const [selectedExam, setSelectedExam] = useState<ExamAttempt | null>(null);
+  const [versionTaps, setVersionTaps] = useState(0);
+  const [devPanelRevealed, setDevPanelRevealed] = useState(!!progress.settings.developerMode);
+
+  const devMode = !!progress.settings.developerMode;
+
+  const handleVersionTap = () => {
+    triggerTapHaptic(hapticsOn);
+    if (devMode || devPanelRevealed) {
+      Alert.alert('Geliştirici Modu 🛠️', 'Geliştirici paneli zaten açık.');
+      return;
+    }
+    const next = versionTaps + 1;
+    setVersionTaps(next);
+    if (next >= 5) {
+      setVersionTaps(0);
+      setDevPanelRevealed(true);
+      updateSettings({ developerMode: true });
+      playSound('levelup', soundOn);
+      triggerSuccessHaptic(hapticsOn);
+      Alert.alert(
+        'Geliştirici Modu Açıldı! 🛠️',
+        'Tüm 14 ders, Mezuniyet Merkezi, rozetler ve sınırsız can kilidi açıldı!'
+      );
+    }
+  };
 
   const hapticsOn = progress.settings.hapticsEnabled;
   const soundOn = progress.settings.soundEnabled;
@@ -511,6 +537,87 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
         {/* Reset */}
+        {/* Developer / Debug Mode Panel (Revealed after 5 taps on version footer) */}
+        {(devMode || devPanelRevealed) && (
+          <View
+            style={[
+              styles.sectionCard,
+              {
+                backgroundColor: theme.isDark ? '#211738' : '#F5F3FF',
+                borderColor: '#7C3AED',
+              },
+            ]}
+          >
+            <View style={styles.secHeadRow}>
+              <Text style={[styles.secTitle, { color: '#7C3AED', marginBottom: 0 }]}>
+                🛠️ Geliştirici Modu (Debug)
+              </Text>
+              <Switch
+                value={devMode}
+                onValueChange={(v) => {
+                  triggerTapHaptic(hapticsOn);
+                  updateSettings({ developerMode: v });
+                }}
+                trackColor={{ true: '#7C3AED' }}
+              />
+            </View>
+            <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 6, marginBottom: 12 }}>
+              Aktifken tüm 14 ders, Mezuniyet Merkezi, rozetler ve sınırsız can (hata kilitsiz) anında açılır.
+            </Text>
+
+            <View style={{ gap: 8 }}>
+              <DuoButton
+                title="🔓 TÜM DERSLERİ TAMAMLA (14/14)"
+                color="#7C3AED"
+                shadowColor="#5B21B6"
+                onPress={() => {
+                  triggerSuccessHaptic(hapticsOn);
+                  playSound('levelup', soundOn);
+                  runDevAction('unlock_all_lessons');
+                  Alert.alert('Tamamlandı 🛠️', '14 dersin tamamı 3 yıldızla tamamlandı!');
+                }}
+                style={{ paddingVertical: 10 }}
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <DuoButton
+                  title="✨ +500 XP & +7 SERİ"
+                  color="#1CB0F6"
+                  shadowColor="#0D8ECF"
+                  onPress={() => {
+                    triggerSuccessHaptic(hapticsOn);
+                    playSound('correct', soundOn);
+                    runDevAction('add_xp_streak');
+                  }}
+                  style={{ flex: 1, paddingVertical: 10 }}
+                />
+                <DuoButton
+                  title="📊 ÖRNEK 3 DENEME"
+                  color="#58CC02"
+                  shadowColor="#46A302"
+                  onPress={() => {
+                    triggerSuccessHaptic(hapticsOn);
+                    playSound('correct', soundOn);
+                    runDevAction('seed_exams');
+                    Alert.alert('Eklendi 📊', '64, 76 ve 88 puanlı 3 örnek MEB denemesi eklendi!');
+                  }}
+                  style={{ flex: 1, paddingVertical: 10 }}
+                />
+              </View>
+              <DuoButton
+                title="🧭 BAŞLANGIÇ EKRANINI TEKRAR AÇ"
+                outline
+                outlineBorderColor="#7C3AED"
+                textColor="#7C3AED"
+                onPress={() => {
+                  triggerTapHaptic(hapticsOn);
+                  runDevAction('open_onboarding');
+                }}
+                style={{ paddingVertical: 10 }}
+              />
+            </View>
+          </View>
+        )}
+
         <Pressable
           onPress={() => {
             Alert.alert(
@@ -528,6 +635,18 @@ export const ProfileScreen: React.FC = () => {
           <Text style={{ color: theme.danger, fontWeight: '800' }}>
             Tüm İlerlemeyi Sıfırla
           </Text>
+        </Pressable>
+
+        {/* Version Footer (5 taps unlocks Developer Mode!) */}
+        <Pressable onPress={handleVersionTap} style={styles.versionFooter}>
+          <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>
+            Ehliyetling · Sürüm 1.0.1 {devMode ? '· 🛠️ DEV' : ''}
+          </Text>
+          {versionTaps >= 2 && versionTaps < 5 && !devMode && (
+            <Text style={{ color: '#7C3AED', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+              Geliştirici modu için {5 - versionTaps} dokunuş kaldı...
+            </Text>
+          )}
         </Pressable>
       </ScrollView>
 
@@ -804,6 +923,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.5,
     marginTop: 6,
+  },
+  versionFooter: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    marginTop: 4,
   },
   modalBackdrop: {
     flex: 1,

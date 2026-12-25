@@ -304,7 +304,8 @@ export const GuidesScreen: React.FC = () => {
         {tab === 'badges' && (
           <View style={styles.badgeGrid}>
             {ACHIEVEMENTS.map((ach) => {
-              const unlocked = !!progress.unlockedAchievements[ach.id];
+              const unlocked =
+                !!progress.settings.developerMode || !!progress.unlockedAchievements[ach.id];
               return (
                 <View
                   key={ach.id}

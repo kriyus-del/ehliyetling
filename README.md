@@ -21,6 +21,22 @@
 
 ---
 
+## 📸 Ekran Görüntüleri
+
+<p align="center">
+  <img src="docs/screenshots/01_onboarding.jpg" alt="Karşılama ve Maskot Rota" width="210" />
+  <img src="docs/screenshots/02_home.jpg" alt="Sıralı Öğrenme Yolu" width="210" />
+  <img src="docs/screenshots/03_motion_animation.jpg" alt="Hareketli MEB Animasyon Sorusu" width="210" />
+  <img src="docs/screenshots/04_swipe_cards.jpg" alt="Kaydır ve Bil Kartları" width="210" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/05_exam.jpg" alt="MEB e-Sınav ve Tahmin Koçu" width="210" />
+  <img src="docs/screenshots/06_quiz.jpg" alt="Ders Testi ve Sesli Okuma" width="210" />
+  <img src="docs/screenshots/07_profile.jpg" alt="Profil ve Yıldızlı Sorularım" width="210" />
+</p>
+
+---
+
 ## 📥 Hızlı Kurulum (Android APK)
 
 1. [**Releases (Sürümler)**](https://github.com/kriyus-del/ehliyetling/releases/latest) sayfasından **`Ehliyetling.apk`** dosyasını telefonuna indir.

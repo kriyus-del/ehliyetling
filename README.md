@@ -14,6 +14,9 @@
   </a>
   <img src="https://img.shields.io/badge/Expo%20%2B%20React%20Native-TypeScript-1CB0F6?style=for-the-badge&logo=expo&logoColor=white" alt="Expo React Native" />
   <img src="https://img.shields.io/badge/Çevrimdışı-%25100%20Offline-FF9600?style=for-the-badge" alt="100% Offline" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/Lisans-MIT-CE82FF?style=for-the-badge" alt="MIT Lisansı" />
+  </a>
 </p>
 
 ---
@@ -103,6 +106,12 @@ npm start
 cd android
 ./gradlew assembleRelease
 ```
+
+---
+
+## 📄 Lisans
+
+Bu proje eğitim ve hobi amaçlı olarak [MIT Lisansı](LICENSE) ile açık kaynaklı olarak paylaşılmıştır.
 
 ---
 

@@ -1,0 +1,838 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import React, { useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BookmarksCard } from '../components/BookmarksCard';
+import { DuoButton } from '../components/DuoButton';
+import { ExamPredictorCard } from '../components/ExamPredictorCard';
+import { ExamTrendChart } from '../components/ExamTrendChart';
+import { PatiMascot } from '../components/PatiMascot';
+import { useApp } from '../context/AppContext';
+import { SUBJECT_META } from '../data/curriculum';
+import { ExamAttempt, SubjectId } from '../types';
+import { triggerSuccessHaptic, triggerTapHaptic } from '../utils/haptics';
+import { playSound } from '../utils/sound';
+
+const REMINDER_HOURS = [9, 13, 18, 20, 21, 22];
+
+function getDriverRank(level: number): string {
+  if (level >= 10) return 'Ehliyet Şampiyonu 🏆';
+  if (level >= 6) return 'Usta Sürücü Adayı 🚗';
+  if (level >= 3) return 'Yol Arkadaşı 🛣️';
+  return 'Acemi Sürücü Adayı 🌱';
+}
+
+export const ProfileScreen: React.FC = () => {
+  const {
+    theme,
+    progress,
+    readinessScore,
+    setDisplayName,
+    updateSettings,
+    exportBackupJson,
+    importBackupJson,
+    resetAllProgress,
+  } = useApp();
+
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [pasteJson, setPasteJson] = useState('');
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState(progress.displayName);
+  const [selectedExam, setSelectedExam] = useState<ExamAttempt | null>(null);
+
+  const hapticsOn = progress.settings.hapticsEnabled;
+  const soundOn = progress.settings.soundEnabled;
+
+  const accuracy =
+    progress.totalAnswered > 0
+      ? Math.round((progress.totalCorrect / progress.totalAnswered) * 100)
+      : 0;
+
+  const level = Math.floor(progress.xp / 100) + 1;
+  const passedExams = progress.examHistory.filter((e) => e.passed).length;
+
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    const names = ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'];
+    return {
+      key,
+      label: names[d.getDay()],
+      studied: progress.studyDates.includes(key),
+    };
+  });
+
+  const handleExportBackup = async () => {
+    try {
+      const json = exportBackupJson();
+      const backupFile = new File(Paths.cache, 'ehliyetling-yedek.json');
+      backupFile.write(json);
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(backupFile.uri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Ehliyetling İlerleme Yedeğini Kaydet',
+        });
+      } else {
+        Alert.alert('Yedek Oluşturuldu', 'Yedek dosya önbelleğe kaydedildi.');
+      }
+      playSound('correct', soundOn);
+      triggerSuccessHaptic(hapticsOn);
+    } catch {
+      Alert.alert('Hata', 'Yedek dosyası dışa aktarılırken bir sorun oluştu.');
+    }
+  };
+
+  const handleImportFile = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      const picked = new File(res.assets[0].uri);
+      const content = await picked.text();
+      const result = importBackupJson(content);
+      if (result.ok) {
+        playSound('levelup', soundOn);
+        triggerSuccessHaptic(hapticsOn);
+        Alert.alert('Başarılı! 🎉', 'İlerlemen yedek dosyasından geri yüklendi.');
+      } else {
+        Alert.alert('Hata', result.error ?? 'Yedek okunamadı.');
+      }
+    } catch {
+      setImportModalOpen(true);
+    }
+  };
+
+  const setExamInDays = (days: number | null) => {
+    triggerTapHaptic(hapticsOn);
+    if (days === null) {
+      updateSettings({ examDateIso: null });
+      return;
+    }
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    updateSettings({ examDateIso: d.toISOString() });
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Personal Student Driver Profile Card */}
+        <View
+          style={[
+            styles.profileCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <PatiMascot mood={readinessScore >= 70 ? 'cool' : 'happy'} size={86} />
+          <View style={{ flex: 1 }}>
+            <View style={[styles.lvlPill, { backgroundColor: theme.primarySoft }]}>
+              <Text style={{ color: theme.primaryDark, fontWeight: '900', fontSize: 11 }}>
+                SEVİYE {level} · {getDriverRank(level)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic(hapticsOn);
+                setNameDraft(progress.displayName);
+                setNameModalOpen(true);
+              }}
+              style={styles.nameRow}
+            >
+              <Text style={[styles.nameTitle, { color: theme.text }]} numberOfLines={1}>
+                {progress.displayName}
+              </Text>
+              <Ionicons name="pencil" size={16} color={theme.textMuted} />
+            </Pressable>
+            <Text style={{ color: theme.textSecondary, fontSize: 12.5, marginTop: 2 }}>
+              Hazırlık: %{readinessScore} · Doğruluk: %{accuracy}
+            </Text>
+          </View>
+        </View>
+
+        {/* Stats Grid */}
+        <View style={styles.statGrid}>
+          {[
+            { label: 'Günlük Seri', value: `${progress.streak} gün`, icon: 'flame', color: '#FF9600' },
+            { label: 'Toplam XP', value: `${progress.xp}`, icon: 'sparkles', color: '#1CB0F6' },
+            { label: 'Çözülen Soru', value: `${progress.totalAnswered}`, icon: 'checkmark-circle', color: '#58CC02' },
+            {
+              label: 'Geçilen Deneme',
+              value: `${passedExams}/${progress.examHistory.length}`,
+              icon: 'school',
+              color: '#CE82FF',
+            },
+          ].map((s) => (
+            <View
+              key={s.label}
+              style={[
+                styles.statCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <Ionicons name={s.icon as any} size={21} color={s.color} />
+              <Text style={[styles.statVal, { color: theme.text }]}>{s.value}</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 11.5, fontWeight: '700' }}>
+                {s.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Smart Exam Prediction Summary + Starred Questions Hub */}
+        <ExamPredictorCard compact />
+        <BookmarksCard />
+
+        {/* 70-Point Bar Exam Progress Chart */}
+        <ExamTrendChart history={progress.examHistory} />
+
+        {/* Profile Exam Report Card (Doğrular & Geçme Durumu) */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <View style={styles.secHeadRow}>
+            <Text style={[styles.secTitle, { color: theme.text, marginBottom: 0 }]}>
+              Deneme Karnem (Geçtin / Kaldın)
+            </Text>
+            <Text style={{ color: theme.textMuted, fontSize: 11.5, fontWeight: '800' }}>
+              70+ Geçer
+            </Text>
+          </View>
+
+          {progress.examHistory.length === 0 ? (
+            <Text style={{ color: theme.textSecondary, fontSize: 13, marginTop: 10 }}>
+              Henüz deneme çözmedin. Deneme sekmesinden 50 soruluk MEB sınavına girdiğinde tüm doğruların ve geçme durumun burada görünecek!
+            </Text>
+          ) : (
+            <View style={{ marginTop: 10, gap: 8 }}>
+              {progress.examHistory.slice(0, 6).map((ex) => {
+                const dt = new Date(ex.dateIso);
+                const dateLabel = `${dt.getDate()}.${dt.getMonth() + 1}.${dt.getFullYear()}`;
+                return (
+                  <Pressable
+                    key={ex.id}
+                    onPress={() => {
+                      triggerTapHaptic(hapticsOn);
+                      setSelectedExam(ex);
+                    }}
+                    style={[
+                      styles.examRow,
+                      {
+                        backgroundColor: theme.surfaceAlt,
+                        borderColor: ex.passed ? theme.primary : theme.danger,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.examScoreBadge,
+                        { backgroundColor: ex.passed ? theme.primary : theme.danger },
+                      ]}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 15 }}>
+                        {ex.score}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ color: theme.text, fontWeight: '800', fontSize: 13.5 }}>
+                          {ex.passed ? 'GEÇTİN ✓' : 'KALDIN ✕'}
+                        </Text>
+                        <Text style={{ color: theme.textMuted, fontSize: 11.5, fontWeight: '700' }}>
+                          · {ex.mode === 'meb50' ? 'MEB 50' : 'Mini 15'} · {dateLabel}
+                        </Text>
+                      </View>
+                      <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }}>
+                        {ex.correctCount} Doğru · {ex.wrongCount} Yanlış · {ex.emptyCount} Boş
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* 7-Day Streak Bar */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.secTitle, { color: theme.text }]}>Son 7 Gün Aktiviten</Text>
+          <View style={styles.daysRow}>
+            {last7Days.map((d) => (
+              <View key={d.key} style={styles.dayCol}>
+                <View
+                  style={[
+                    styles.dayDot,
+                    {
+                      backgroundColor: d.studied ? '#FF9600' : theme.surfaceAlt,
+                      borderColor: d.studied ? '#CC7700' : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={d.studied ? 'flame' : 'ellipse'}
+                    size={d.studied ? 15 : 6}
+                    color={d.studied ? '#FFFFFF' : theme.textMuted}
+                  />
+                </View>
+                <Text style={{ color: theme.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
+                  {d.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Theme Mode */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.secTitle, { color: theme.text }]}>Görünüm (Karanlık Mod)</Text>
+          <View style={styles.themeRow}>
+            {(
+              [
+                { id: 'system', label: 'Sistem', icon: 'phone-portrait' },
+                { id: 'light', label: 'Açık', icon: 'sunny' },
+                { id: 'dark', label: 'Karanlık', icon: 'moon' },
+              ] as const
+            ).map((m) => {
+              const active = progress.settings.themeMode === m.id;
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => {
+                    triggerTapHaptic(hapticsOn);
+                    updateSettings({ themeMode: m.id });
+                  }}
+                  style={[
+                    styles.themeBtn,
+                    {
+                      backgroundColor: active ? theme.primarySoft : theme.surfaceAlt,
+                      borderColor: active ? theme.primary : theme.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={m.icon}
+                    size={17}
+                    color={active ? theme.primaryDark : theme.textSecondary}
+                  />
+                  <Text
+                    style={{
+                      color: active ? theme.primaryDark : theme.text,
+                      fontWeight: '800',
+                      fontSize: 13,
+                    }}
+                  >
+                    {m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Sound, Haptics & Daily Reminder */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.secTitle, { color: theme.text }]}>Ses, Titreşim & Hatırlatıcı</Text>
+
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>Ses Efektleri</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                Doğru/yanlış ve başarı zil sesleri
+              </Text>
+            </View>
+            <Switch
+              value={progress.settings.soundEnabled}
+              onValueChange={(v) => {
+                updateSettings({ soundEnabled: v });
+                if (v) playSound('correct', true);
+              }}
+              trackColor={{ true: theme.primary }}
+            />
+          </View>
+
+          <View style={[styles.switchRow, { borderTopWidth: 1, borderTopColor: theme.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>Dokunsal Titreşim</Text>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                Şık seçimi ve geri bildirim titreşimi
+              </Text>
+            </View>
+            <Switch
+              value={progress.settings.hapticsEnabled}
+              onValueChange={(v) => {
+                updateSettings({ hapticsEnabled: v });
+                if (v) triggerTapHaptic(true);
+              }}
+              trackColor={{ true: theme.primary }}
+            />
+          </View>
+
+          <View style={[styles.switchRow, { borderTopWidth: 1, borderTopColor: theme.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>
+                Günlük Hatırlatıcı Bildirimi
+              </Text>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                Her gün seçtiğin saatte çalışma hatırlatması
+              </Text>
+            </View>
+            <Switch
+              value={progress.settings.reminderEnabled}
+              onValueChange={(v) => updateSettings({ reminderEnabled: v })}
+              trackColor={{ true: theme.primary }}
+            />
+          </View>
+
+          {progress.settings.reminderEnabled && (
+            <View style={styles.hoursRow}>
+              {REMINDER_HOURS.map((h) => {
+                const active = progress.settings.reminderHour === h;
+                return (
+                  <Pressable
+                    key={h}
+                    onPress={() => {
+                      triggerTapHaptic(hapticsOn);
+                      updateSettings({ reminderHour: h, reminderMinute: 0 });
+                    }}
+                    style={[
+                      styles.hourChip,
+                      {
+                        backgroundColor: active ? theme.secondary : theme.surfaceAlt,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? '#FFFFFF' : theme.text,
+                        fontWeight: '800',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      {String(h).padStart(2, '0')}:00
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* Exam Date Quick Adjust */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.secTitle, { color: theme.text }]}>Sınav Günü Geri Sayımı</Text>
+          <View style={styles.hoursRow}>
+            {[
+              { label: 'Kapalı', days: null },
+              { label: '7 gün', days: 7 },
+              { label: '15 gün', days: 15 },
+              { label: '30 gün', days: 30 },
+              { label: '60 gün', days: 60 },
+            ].map((item) => (
+              <Pressable
+                key={item.label}
+                onPress={() => setExamInDays(item.days)}
+                style={[styles.hourChip, { backgroundColor: theme.surfaceAlt }]}
+              >
+                <Text style={{ color: theme.text, fontWeight: '800', fontSize: 12.5 }}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        {/* One-Tap Offline Backup & Restore */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.secTitle, { color: theme.text }]}>
+            İlerleme Yedeği (Çevrimdışı)
+          </Text>
+          <View style={{ gap: 10 }}>
+            <DuoButton
+              title="YEDEK AL (DIŞA AKTAR)"
+              color={theme.secondary}
+              shadowColor={theme.secondaryDark}
+              onPress={handleExportBackup}
+            />
+            <DuoButton
+              title="YEDEKTEN GERİ YÜKLE"
+              outline
+              outlineBorderColor={theme.borderStrong}
+              textColor={theme.text}
+              onPress={handleImportFile}
+            />
+          </View>
+        </View>
+
+        {/* Reset */}
+        <Pressable
+          onPress={() => {
+            Alert.alert(
+              'Tüm İlerlemeyi Sıfırla?',
+              'XP, seri, deneme geçmişin ve ayarların sıfırlanıp başlangıç ekranına dönülecek.',
+              [
+                { text: 'Vazgeç', style: 'cancel' },
+                { text: 'Sıfırla', style: 'destructive', onPress: resetAllProgress },
+              ]
+            );
+          }}
+          style={[styles.resetBtn, { borderColor: theme.danger }]}
+        >
+          <Ionicons name="trash-outline" size={18} color={theme.danger} />
+          <Text style={{ color: theme.danger, fontWeight: '800' }}>
+            Tüm İlerlemeyi Sıfırla
+          </Text>
+        </Pressable>
+      </ScrollView>
+
+      {/* Edit Driver Name Modal */}
+      <Modal
+        visible={nameModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNameModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={{ color: theme.text, fontSize: 17, fontWeight: '900', marginBottom: 10 }}>
+              Profil Adını Düzenle
+            </Text>
+            <TextInput
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="Adını yaz (ör. Enes)"
+              placeholderTextColor={theme.textMuted}
+              maxLength={24}
+              style={[
+                styles.nameInput,
+                { color: theme.text, backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+              ]}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <DuoButton
+                title="İPTAL"
+                outline
+                outlineBorderColor={theme.borderStrong}
+                textColor={theme.text}
+                onPress={() => setNameModalOpen(false)}
+                style={{ flex: 1 }}
+              />
+              <DuoButton
+                title="KAYDET"
+                onPress={() => {
+                  setDisplayName(nameDraft);
+                  setNameModalOpen(false);
+                  triggerSuccessHaptic(hapticsOn);
+                }}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Detailed Past Exam Breakdown Modal */}
+      <Modal
+        visible={!!selectedExam}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedExam(null)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedExam(null)}>
+          <Pressable
+            style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            onPress={() => {}}
+          >
+            {selectedExam && (
+              <>
+                <View style={{ alignItems: 'center', marginBottom: 14 }}>
+                  <View
+                    style={[
+                      styles.detailScorePill,
+                      {
+                        backgroundColor: selectedExam.passed
+                          ? theme.primarySoft
+                          : theme.dangerSoft,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: selectedExam.passed ? theme.primaryDark : theme.danger,
+                        fontWeight: '900',
+                        fontSize: 24,
+                      }}
+                    >
+                      {selectedExam.score} / 100 · {selectedExam.passed ? 'GEÇTİN 🎉' : 'KALDIN 😔'}
+                    </Text>
+                  </View>
+                  <Text style={{ color: theme.textSecondary, fontWeight: '700', marginTop: 6 }}>
+                    {selectedExam.correctCount} Doğru · {selectedExam.wrongCount} Yanlış ·{' '}
+                    {selectedExam.emptyCount} Boş
+                  </Text>
+                </View>
+
+                {(['ilkyardim', 'trafik', 'motor', 'adab'] as SubjectId[]).map((sub) => {
+                  const info = selectedExam.subjectBreakdown?.[sub] ?? { correct: 0, total: 0 };
+                  const pct = info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0;
+                  return (
+                    <View key={sub} style={{ marginBottom: 10 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <Text style={{ color: theme.text, fontWeight: '800', fontSize: 13 }}>
+                          {SUBJECT_META[sub].name}
+                        </Text>
+                        <Text style={{ color: theme.textSecondary, fontWeight: '800', fontSize: 12.5 }}>
+                          {info.correct}/{info.total} (%{pct})
+                        </Text>
+                      </View>
+                      <View style={[styles.detailBarBg, { backgroundColor: theme.surfaceAlt }]}>
+                        <View
+                          style={[
+                            styles.detailBarFill,
+                            { width: `${pct}%`, backgroundColor: SUBJECT_META[sub].color },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  );
+                })}
+
+                <DuoButton
+                  title="KAPAT"
+                  onPress={() => setSelectedExam(null)}
+                  style={{ marginTop: 10 }}
+                />
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Paste JSON Restore Modal */}
+      <Modal
+        visible={importModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setImportModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={{ color: theme.text, fontSize: 17, fontWeight: '900', marginBottom: 8 }}>
+              JSON Yedeğini Yapıştır
+            </Text>
+            <TextInput
+              multiline
+              value={pasteJson}
+              onChangeText={setPasteJson}
+              placeholder='{"app":"Ehliyetling", ...}'
+              placeholderTextColor={theme.textMuted}
+              style={[
+                styles.jsonInput,
+                { color: theme.text, backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+              ]}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <DuoButton
+                title="İPTAL"
+                outline
+                outlineBorderColor={theme.borderStrong}
+                textColor={theme.text}
+                onPress={() => setImportModalOpen(false)}
+                style={{ flex: 1 }}
+              />
+              <DuoButton
+                title="YÜKLE"
+                onPress={() => {
+                  const res = importBackupJson(pasteJson);
+                  if (res.ok) {
+                    setPasteJson('');
+                    setImportModalOpen(false);
+                    Alert.alert('Başarılı! 🎉', 'İlerlemen geri yüklendi.');
+                  } else {
+                    Alert.alert('Hata', res.error ?? 'Yedek okunamadı.');
+                  }
+                }}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  scroll: { padding: 16, paddingBottom: 42 },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 15,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    gap: 12,
+    marginBottom: 14,
+  },
+  lvlPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3.5, borderRadius: 99 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  nameTitle: { fontSize: 21, fontWeight: '900', flexShrink: 1 },
+  statGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 14,
+  },
+  statCard: {
+    width: '48%',
+    padding: 13,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    gap: 2,
+  },
+  statVal: { fontSize: 19, fontWeight: '900', marginTop: 2 },
+  sectionCard: {
+    padding: 15,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    marginBottom: 14,
+  },
+  secHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  secTitle: { fontSize: 15.5, fontWeight: '900', marginBottom: 10 },
+  examRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 14,
+    borderLeftWidth: 4,
+    gap: 10,
+  },
+  examScoreBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  dayCol: { alignItems: 'center', gap: 5 },
+  dayDot: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeRow: { flexDirection: 'row', gap: 8 },
+  themeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    gap: 10,
+  },
+  rowLabel: { fontSize: 14, fontWeight: '800' },
+  hoursRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  hourChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    marginTop: 6,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalBox: { borderRadius: 20, borderWidth: 1.5, padding: 18 },
+  nameInput: {
+    borderRadius: 12,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  detailScorePill: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  detailBarBg: { height: 9, borderRadius: 99, overflow: 'hidden' },
+  detailBarFill: { height: '100%', borderRadius: 99 },
+  jsonInput: {
+    height: 120,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    padding: 10,
+    textAlignVertical: 'top',
+    fontSize: 12,
+  },
+});

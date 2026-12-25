@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Ehliyetling",
+    "slug": "ehliyetling",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A8F6B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ehliyetling.app"
+    },
+    "android": {
+      "package": "com.ehliyetling.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A8F6B"
+      },
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0A8F6B"
+        }
+      ],
+      "expo-status-bar",
+      "expo-audio",
+      "expo-sharing"
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native Android / Gradle build artifacts (keep android/ config, ignore build outputs)
+android/build/
+android/app/build/
+android/.gradle/
+android/.cxx/
+android/local.properties
+android/app/.cxx/
+*.hprof
+*.jks
+*.keystore
+
+# Release APK binary (distributed via GitHub Releases, not tracked in git)
+*.apk
+*.aab
+
+# Logs & OS files
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+Thumbs.db
+*.log

@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -17,6 +16,7 @@ import { DuoButton } from '../components/DuoButton';
 import { PatiMascot } from '../components/PatiMascot';
 import { TrafficSignSvg } from '../components/TrafficSignSvg';
 import { useApp } from '../context/AppContext';
+import { useDialog } from '../context/DialogContext';
 import { SUBJECT_META } from '../data/curriculum';
 import { RootStackParamList } from '../navigation/types';
 import { ExamAttempt, SubjectId } from '../types';
@@ -30,6 +30,7 @@ export const ExamRunnerScreen: React.FC = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'ExamRunner'>>();
   const navigation = useNavigation();
   const { theme, progress, recordAnswer, recordExamAttempt, toggleBookmark } = useApp();
+  const { showDialog } = useDialog();
 
   const { mode } = route.params;
   const insets = useSafeAreaInsets();
@@ -128,16 +129,19 @@ export const ExamRunnerScreen: React.FC = () => {
   const confirmFinish = () => {
     const answeredCount = Object.keys(answers).length;
     const empty = questions.length - answeredCount;
-    Alert.alert(
-      'Sınavı Bitir?',
-      empty > 0
-        ? `Henüz ${empty} soru boş bıraktın. Sınavı şimdi bitirip puanını hesaplamak istiyor musun?`
-        : 'Tüm soruları yanıtladın! Sınavı bitirip puanını görmek istiyor musun?',
-      [
-        { text: 'Devam Et', style: 'cancel' },
-        { text: 'Sınavı Bitir', style: 'destructive', onPress: finishExam },
-      ]
-    );
+    showDialog({
+      title: 'Sınavı Bitir?',
+      message:
+        empty > 0
+          ? `Henüz ${empty} soru boş bıraktın. Sınavı şimdi bitirip puanını hesaplamak istiyor musun?`
+          : 'Tüm soruları yanıtladın! Sınavı bitirip puanını görmek istiyor musun?',
+      tone: empty > 0 ? 'warning' : 'primary',
+      icon: 'flag',
+      actions: [
+        { label: 'Devam Et', style: 'cancel' },
+        { label: 'Sınavı Bitir', style: empty > 0 ? 'destructive' : 'default', onPress: finishExam },
+      ],
+    });
   };
 
   const formatTime = (sec: number) => {
@@ -281,10 +285,16 @@ export const ExamRunnerScreen: React.FC = () => {
               setReviewMode(false);
               return;
             }
-            Alert.alert('Sınavdan Çık?', 'Mevcut sınav ilerlemen kaybolacak.', [
-              { text: 'Kal', style: 'cancel' },
-              { text: 'Çık', style: 'destructive', onPress: () => navigation.goBack() },
-            ]);
+            showDialog({
+              title: 'Sınavdan Çık?',
+              message: 'Şimdi çıkarsan bu sınavdaki mevcut ilerlemen kaybolacak.',
+              tone: 'danger',
+              icon: 'exit-outline',
+              actions: [
+                { label: 'Kal', style: 'cancel' },
+                { label: 'Çık', style: 'destructive', onPress: () => navigation.goBack() },
+              ],
+            });
           }}
         >
           <Ionicons name="close" size={26} color={theme.textSecondary} />

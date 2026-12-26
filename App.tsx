@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { AppProvider, useApp } from './src/context/AppContext';
+import { AppDialogProvider } from './src/context/DialogContext';
 import { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { ExamRunnerScreen } from './src/screens/ExamRunnerScreen';
 import { ExamScreen } from './src/screens/ExamScreen';
@@ -149,7 +150,9 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppProvider>
-          <RootNavigator />
+          <AppDialogProvider>
+            <RootNavigator />
+          </AppDialogProvider>
         </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

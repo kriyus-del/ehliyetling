@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/kriyus-del/ehliyetling/releases/latest">
-    <img src="https://img.shields.io/badge/Android%20APK-İndir%20(v1.1.1)-0A8F6B?style=for-the-badge&logo=android&logoColor=white" alt="Android APK İndir" />
+    <img src="https://img.shields.io/badge/Android%20APK-İndir%20(v1.1.2)-0A8F6B?style=for-the-badge&logo=android&logoColor=white" alt="Android APK İndir" />
   </a>
   <img src="https://img.shields.io/badge/Expo%20%2B%20React%20Native-TypeScript-1CB0F6?style=for-the-badge&logo=expo&logoColor=white" alt="Expo React Native" />
   <img src="https://img.shields.io/badge/Çevrimdışı-%25100%20Offline-FF9600?style=for-the-badge" alt="100% Offline" />

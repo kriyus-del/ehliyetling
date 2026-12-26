@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.1.2';
 export const GITHUB_REPO_URL = 'https://github.com/kriyus-del/ehliyetling';
 export const GITHUB_RELEASES_URL = 'https://github.com/kriyus-del/ehliyetling/releases/latest';
 const GITHUB_LATEST_API = 'https://api.github.com/repos/kriyus-del/ehliyetling/releases/latest';

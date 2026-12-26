@@ -5,7 +5,6 @@ import * as Sharing from 'expo-sharing';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Modal,
   Pressable,
@@ -24,6 +23,7 @@ import { ExamTrendChart } from '../components/ExamTrendChart';
 import { PatiMascot } from '../components/PatiMascot';
 import { UpdateModal } from '../components/UpdateModal';
 import { useApp } from '../context/AppContext';
+import { useDialog } from '../context/DialogContext';
 import { SUBJECT_META } from '../data/curriculum';
 import { MASCOT_FRAMES, MASCOT_HATS } from '../data/mascotWardrobe';
 import { ExamAttempt, SubjectId } from '../types';
@@ -57,6 +57,7 @@ export const ProfileScreen: React.FC = () => {
     importBackupJson,
     resetAllProgress,
   } = useApp();
+  const { showDialog } = useDialog();
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [pasteJson, setPasteJson] = useState('');
@@ -97,7 +98,12 @@ export const ProfileScreen: React.FC = () => {
   const handleVersionTap = () => {
     triggerTapHaptic(hapticsOn);
     if (devMode || devPanelRevealed) {
-      Alert.alert('Geliştirici Modu 🛠️', 'Geliştirici paneli zaten açık.');
+      showDialog({
+        title: 'Geliştirici Modu',
+        message: 'Geliştirici paneli zaten açık.',
+        tone: 'purple',
+        icon: 'construct',
+      });
       return;
     }
     const next = versionTaps + 1;
@@ -108,10 +114,12 @@ export const ProfileScreen: React.FC = () => {
       updateSettings({ developerMode: true });
       playSound('levelup', soundOn);
       triggerSuccessHaptic(hapticsOn);
-      Alert.alert(
-        'Geliştirici Modu Açıldı! 🛠️',
-        'Tüm 14 ders, Mezuniyet Merkezi, rozetler ve sınırsız can kilidi açıldı!'
-      );
+      showDialog({
+        title: 'Geliştirici Modu Açıldı!',
+        message: 'Tüm 14 ders, Mezuniyet Merkezi, Gardırop, rozetler ve sınırsız can kilidi açıldı!',
+        tone: 'purple',
+        icon: 'construct',
+      });
     }
   };
 
@@ -152,12 +160,22 @@ export const ProfileScreen: React.FC = () => {
           dialogTitle: 'Ehliyetling İlerleme Yedeğini Kaydet',
         });
       } else {
-        Alert.alert('Yedek Oluşturuldu', 'Yedek dosya önbelleğe kaydedildi.');
+        showDialog({
+          title: 'Yedek Oluşturuldu',
+          message: 'Yedek dosyan cihaz önbelleğine kaydedildi.',
+          tone: 'primary',
+          icon: 'cloud-done',
+        });
       }
       playSound('correct', soundOn);
       triggerSuccessHaptic(hapticsOn);
     } catch {
-      Alert.alert('Hata', 'Yedek dosyası dışa aktarılırken bir sorun oluştu.');
+      showDialog({
+        title: 'Hata',
+        message: 'Yedek dosyası dışa aktarılırken bir sorun oluştu.',
+        tone: 'danger',
+        icon: 'alert-circle',
+      });
     }
   };
 
@@ -174,9 +192,19 @@ export const ProfileScreen: React.FC = () => {
       if (result.ok) {
         playSound('levelup', soundOn);
         triggerSuccessHaptic(hapticsOn);
-        Alert.alert('Başarılı! 🎉', 'İlerlemen yedek dosyasından geri yüklendi.');
+        showDialog({
+          title: 'Başarılı! 🎉',
+          message: 'İlerlemen yedek dosyasından eksiksiz geri yüklendi.',
+          tone: 'primary',
+          icon: 'checkmark-circle',
+        });
       } else {
-        Alert.alert('Hata', result.error ?? 'Yedek okunamadı.');
+        showDialog({
+          title: 'Yedek Okunamadı',
+          message: result.error ?? 'Geçersiz yedek dosyası.',
+          tone: 'danger',
+          icon: 'alert-circle',
+        });
       }
     } catch {
       setImportModalOpen(true);
@@ -239,13 +267,21 @@ export const ProfileScreen: React.FC = () => {
             onPress={() => setRotaSpeech(null)}
             style={[
               styles.rotaBubble,
-              { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+              { backgroundColor: theme.isDark ? '#123626' : theme.primarySoft, borderColor: theme.primary },
             ]}
           >
-            <Text style={{ color: theme.primaryDark, fontSize: 12.5, fontWeight: '800', flex: 1, lineHeight: 18 }}>
+            <Text
+              style={{
+                color: theme.isDark ? '#86EFAC' : theme.primaryDark,
+                fontSize: 12.5,
+                fontWeight: '800',
+                flex: 1,
+                lineHeight: 18,
+              }}
+            >
               💬 Rota: “{rotaSpeech}”
             </Text>
-            <Ionicons name="close" size={16} color={theme.primaryDark} />
+            <Ionicons name="close" size={16} color={theme.isDark ? '#86EFAC' : theme.primaryDark} />
           </Pressable>
         )}
 
@@ -281,10 +317,12 @@ export const ProfileScreen: React.FC = () => {
                   onPress={() => {
                     if (!unlocked) {
                       triggerTapHaptic(hapticsOn);
-                      Alert.alert(
-                        `${h.emoji} ${h.label} Kilitli`,
-                        `Bu aksesuar ${h.minXp} XP’de açılır! (Şu an: ${progress.xp} XP)`
-                      );
+                      showDialog({
+                        title: `${h.emoji} ${h.label} Kilitli`,
+                        message: `Bu aksesuar ${h.minXp} XP’de açılır! (Şu an: ${progress.xp} XP)`,
+                        tone: 'warning',
+                        icon: 'lock-closed',
+                      });
                       return;
                     }
                     triggerSuccessHaptic(hapticsOn);
@@ -303,7 +341,7 @@ export const ProfileScreen: React.FC = () => {
                   <Text style={{ fontSize: 20 }}>{unlocked ? h.emoji : '🔒'}</Text>
                   <Text
                     style={{
-                      color: selected ? theme.primaryDark : theme.text,
+                      color: selected ? (theme.isDark ? '#86EFAC' : theme.primaryDark) : theme.text,
                       fontSize: 10,
                       fontWeight: '800',
                       marginTop: 2,
@@ -330,10 +368,12 @@ export const ProfileScreen: React.FC = () => {
                   onPress={() => {
                     if (!unlocked) {
                       triggerTapHaptic(hapticsOn);
-                      Alert.alert(
-                        `${f.emoji} ${f.label} Çerçeve Kilitli`,
-                        `Bu çerçeve ${f.minXp} XP’de açılır! (Şu an: ${progress.xp} XP)`
-                      );
+                      showDialog({
+                        title: `${f.emoji} ${f.label} Çerçeve Kilitli`,
+                        message: `Bu çerçeve ${f.minXp} XP’de açılır! (Şu an: ${progress.xp} XP)`,
+                        tone: 'warning',
+                        icon: 'lock-closed',
+                      });
                       return;
                     }
                     triggerSuccessHaptic(hapticsOn);
@@ -747,7 +787,12 @@ export const ProfileScreen: React.FC = () => {
                   triggerSuccessHaptic(hapticsOn);
                   playSound('levelup', soundOn);
                   runDevAction('unlock_all_lessons');
-                  Alert.alert('Tamamlandı 🛠️', '14 dersin tamamı 3 yıldızla tamamlandı!');
+                  showDialog({
+                    title: 'Tamamlandı',
+                    message: '14 dersin tamamı 3 yıldızla tamamlandı!',
+                    tone: 'purple',
+                    icon: 'checkmark-done-circle',
+                  });
                 }}
                 style={{ paddingVertical: 10 }}
               />
@@ -771,7 +816,12 @@ export const ProfileScreen: React.FC = () => {
                     triggerSuccessHaptic(hapticsOn);
                     playSound('correct', soundOn);
                     runDevAction('seed_exams');
-                    Alert.alert('Eklendi 📊', '64, 76 ve 88 puanlı 3 örnek MEB denemesi eklendi!');
+                    showDialog({
+                      title: 'Örnek Denemeler Eklendi',
+                      message: '64, 76 ve 88 puanlı 3 örnek MEB denemesi profiline eklendi!',
+                      tone: 'primary',
+                      icon: 'bar-chart',
+                    });
                   }}
                   style={{ flex: 1, paddingVertical: 10 }}
                 />
@@ -793,14 +843,16 @@ export const ProfileScreen: React.FC = () => {
 
         <Pressable
           onPress={() => {
-            Alert.alert(
-              'Tüm İlerlemeyi Sıfırla?',
-              'XP, seri, deneme geçmişin ve ayarların sıfırlanıp başlangıç ekranına dönülecek.',
-              [
-                { text: 'Vazgeç', style: 'cancel' },
-                { text: 'Sıfırla', style: 'destructive', onPress: resetAllProgress },
-              ]
-            );
+            showDialog({
+              title: 'Tüm İlerlemeyi Sıfırla?',
+              message: 'XP, seri, deneme geçmişin ve ayarların sıfırlanıp başlangıç ekranına dönülecek.',
+              tone: 'danger',
+              icon: 'trash',
+              actions: [
+                { label: 'Vazgeç', style: 'cancel' },
+                { label: 'Sıfırla', style: 'destructive', onPress: resetAllProgress },
+              ],
+            });
           }}
           style={[styles.resetBtn, { borderColor: theme.danger }]}
         >
@@ -1065,9 +1117,19 @@ export const ProfileScreen: React.FC = () => {
                   if (res.ok) {
                     setPasteJson('');
                     setImportModalOpen(false);
-                    Alert.alert('Başarılı! 🎉', 'İlerlemen geri yüklendi.');
+                    showDialog({
+                      title: 'Başarılı! 🎉',
+                      message: 'İlerlemen yedekten geri yüklendi.',
+                      tone: 'primary',
+                      icon: 'checkmark-circle',
+                    });
                   } else {
-                    Alert.alert('Hata', res.error ?? 'Yedek okunamadı.');
+                    showDialog({
+                      title: 'Yedek Okunamadı',
+                      message: res.error ?? 'Geçersiz JSON yedeği.',
+                      tone: 'danger',
+                      icon: 'alert-circle',
+                    });
                   }
                 }}
                 style={{ flex: 1 }}

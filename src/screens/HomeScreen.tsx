@@ -3,7 +3,6 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DuoButton } from '../components/DuoButton';
 import { PatiMascot } from '../components/PatiMascot';
 import { useApp } from '../context/AppContext';
+import { useDialog } from '../context/DialogContext';
 import { LEARNING_UNITS, SUBJECT_META } from '../data/curriculum';
 import { RootStackParamList } from '../navigation/types';
 import { LessonNode } from '../types';
@@ -33,6 +33,7 @@ export const HomeScreen: React.FC = () => {
   } = useApp();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { showDialog } = useDialog();
   const [questsOpen, setQuestsOpen] = useState(false);
   const [rotaSpeech, setRotaSpeech] = useState<string | null>(null);
 
@@ -96,23 +97,27 @@ export const HomeScreen: React.FC = () => {
       triggerErrorHaptic(hapticsOn);
       playSound('wrong', soundOn);
       const prevLesson = allLessons[globalIdx - 1];
-      Alert.alert(
-        'Bu Test Henüz Kilitli 🔒',
-        `"${globalIdx + 1}. ${lesson.title}" testini açmak için önce sıradaki "${globalIdx}. ${prevLesson?.title ?? ''}" testini başarıyla geçmelisin!`
-      );
+      showDialog({
+        title: 'Bu Test Henüz Kilitli',
+        message: `"${globalIdx + 1}. ${lesson.title}" testini açmak için önce sıradaki "${globalIdx}. ${prevLesson?.title ?? ''}" testini başarıyla geçmelisin!`,
+        tone: 'warning',
+        icon: 'lock-closed',
+      });
       return;
     }
 
     triggerTapHaptic(hapticsOn);
     playSound('tap', soundOn);
     if (!devMode && progress.hearts <= 0) {
-      Alert.alert(
-        'Canın Kalmadı! ❤️',
-        'Canlarını şimdi doldurup derse devam edebilirsin.',
-        [
-          { text: 'Vazgeç', style: 'cancel' },
+      showDialog({
+        title: 'Canın Kalmadı!',
+        message: 'Canlarını şimdi ücretsiz doldurup derse hemen devam edebilirsin.',
+        tone: 'danger',
+        icon: 'heart',
+        actions: [
+          { label: 'Vazgeç', style: 'cancel' },
           {
-            text: 'Canları Doldur',
+            label: 'Doldur ❤️',
             onPress: () => {
               refillHearts();
               navigation.navigate('LessonQuiz', {
@@ -122,8 +127,8 @@ export const HomeScreen: React.FC = () => {
               });
             },
           },
-        ]
-      );
+        ],
+      });
       return;
     }
 
@@ -271,15 +276,17 @@ export const HomeScreen: React.FC = () => {
           </View>
           <Pressable
             onPress={() => {
-              if (progress.hearts < progress.maxHearts) {
-                Alert.alert(
-                  `Canların (${progress.hearts}/${progress.maxHearts})`,
-                  'Canlar 30 dakikada bir yenilenir. İstersen hemen dolduralım!',
-                  [
-                    { text: 'Kapat', style: 'cancel' },
-                    { text: 'Doldur ❤️', onPress: refillHearts },
-                  ]
-                );
+              if (!devMode && progress.hearts < progress.maxHearts) {
+                showDialog({
+                  title: `Canların (${progress.hearts}/${progress.maxHearts})`,
+                  message: 'Canlar 30 dakikada bir yenilenir. İstersen şimdi hemen dolduralım!',
+                  tone: 'danger',
+                  icon: 'heart',
+                  actions: [
+                    { label: 'Kapat', style: 'cancel' },
+                    { label: 'Doldur ❤️', onPress: refillHearts },
+                  ],
+                });
               }
             }}
             style={[styles.statBadge, { backgroundColor: theme.surfaceAlt }]}
@@ -345,13 +352,21 @@ export const HomeScreen: React.FC = () => {
               onPress={() => setRotaSpeech(null)}
               style={[
                 styles.speechBubble,
-                { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+                { backgroundColor: theme.isDark ? '#123626' : theme.primarySoft, borderColor: theme.primary },
               ]}
             >
-              <Text style={{ color: theme.primaryDark, fontSize: 12, fontWeight: '800', flex: 1, lineHeight: 17 }}>
+              <Text
+                style={{
+                  color: theme.isDark ? '#86EFAC' : theme.primaryDark,
+                  fontSize: 12.5,
+                  fontWeight: '800',
+                  flex: 1,
+                  lineHeight: 17,
+                }}
+              >
                 💬 Rota: “{rotaSpeech}”
               </Text>
-              <Ionicons name="close" size={15} color={theme.primaryDark} />
+              <Ionicons name="close" size={15} color={theme.isDark ? '#86EFAC' : theme.primaryDark} />
             </Pressable>
           )}
 
@@ -361,7 +376,12 @@ export const HomeScreen: React.FC = () => {
               onPress={() => {
                 triggerTapHaptic(hapticsOn);
                 if (progress.mistakeQuestionIds.length === 0) {
-                  Alert.alert('Harikasın! 🎉', 'Şu an tekrar edilecek yanlış sorun yok.');
+                  showDialog({
+                    title: 'Harikasın! 🎉',
+                    message: 'Şu an tekrar edilecek yanlış sorun yok. Böyle devam!',
+                    tone: 'primary',
+                    icon: 'checkmark-done-circle',
+                  });
                   return;
                 }
                 navigation.navigate('LessonQuiz', {
@@ -381,7 +401,12 @@ export const HomeScreen: React.FC = () => {
               onPress={() => {
                 triggerTapHaptic(hapticsOn);
                 if (progress.bookmarkedQuestionIds.length === 0) {
-                  Alert.alert('Kaydedilen Yok ⭐', 'Testlerde sağ üstteki simgeyle soru kaydedebilirsin.');
+                  showDialog({
+                    title: 'Yıldızlı Soru Yok',
+                    message: 'Test çözerken sağ üstteki ⭐ simgesine dokunarak zor soruları kaydedebilirsin.',
+                    tone: 'warning',
+                    icon: 'star',
+                  });
                   return;
                 }
                 navigation.navigate('LessonQuiz', {

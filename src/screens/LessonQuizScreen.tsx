@@ -67,12 +67,6 @@ export const LessonQuizScreen: React.FC = () => {
   const bottomInset = Math.max(insets.bottom, 20);
   const [attemptSeed, setAttemptSeed] = useState(0);
   const [speaking, setSpeaking] = useState(false);
-  const [lastFailedDetail, setLastFailedDetail] = useState<{
-    questionText: string;
-    correctAnswer: string;
-    explanation: string;
-    source: string;
-  } | null>(null);
 
   // Snapshot mistakes & seen questions at attempt start: unseen first, ALWAYS shuffled order & options!
   const questions = useMemo<QuizQuestion[]>(() => {
@@ -185,7 +179,6 @@ export const LessonQuizScreen: React.FC = () => {
     setSessionMistakes(0);
     setBonusXp(0);
     setCombo(0);
-    setLastFailedDetail(null);
     setFinished('none');
     setAttemptSeed((s) => s + 1);
   };
@@ -219,11 +212,11 @@ export const LessonQuizScreen: React.FC = () => {
     if (selected === null) return;
     stopSpeaking();
     setSpeaking(false);
+    setChecked(true);
     const right = selected === current.correctIndex;
     recordAnswer(current.id, right, current.subject);
 
     if (right) {
-      setChecked(true);
       setCorrectCount((c) => c + 1);
       setCombo((c) => c + 1);
       if (current.isMistakeRetry) {
@@ -232,29 +225,13 @@ export const LessonQuizScreen: React.FC = () => {
       playSound('correct', soundOn);
       triggerSuccessHaptic(hapticsOn);
     } else {
-      const nextMistakes = sessionMistakes + 1;
       setCombo(0);
-      setSessionMistakes(nextMistakes);
+      setSessionMistakes((m) => m + 1);
       if (mode === 'lesson' && !devMode) {
         spendHeart();
       }
       playSound('wrong', soundOn);
       triggerErrorHaptic(hapticsOn);
-
-      // Instant cancel the exact moment the user hits the mistake limit (e.g. 2nd mistake)!
-      const outOfHearts = mode === 'lesson' && !devMode && progress.hearts - 1 <= 0;
-      if (enforceFailRule && (nextMistakes >= failAtMistakes || outOfHearts)) {
-        setLastFailedDetail({
-          questionText: current.text,
-          correctAnswer: current.options[current.correctIndex],
-          explanation: current.explanation,
-          source: getQuestionSource(current),
-        });
-        setFinished('failed');
-        return;
-      }
-
-      setChecked(true);
     }
   };
 
@@ -264,8 +241,8 @@ export const LessonQuizScreen: React.FC = () => {
       const passed = !enforceFailRule || sessionMistakes < failAtMistakes;
 
       if (!passed) {
-        playSound('wrong', soundOn);
-        triggerErrorHaptic(hapticsOn);
+        playSound('tap', soundOn);
+        triggerTapHaptic(hapticsOn);
         setFinished('failed');
         return;
       }
@@ -289,62 +266,37 @@ export const LessonQuizScreen: React.FC = () => {
     }
   };
 
-  // FAIL SCREEN: Mistake limit reached -> Immediate cancel & reshuffled restart!
+  // ENCOURAGING RETRY SCREEN: User finished the round after hitting mistake limit -> Must pass cleanly
   if (finished === 'failed') {
+    const pct = Math.round((correctCount / questions.length) * 100);
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-        <ScrollView contentContainerStyle={styles.centerEmpty}>
-          <PatiMascot mood="sad" size={140} />
-          <Text style={[styles.doneTitle, { color: theme.danger }]}>
-            Test İptal Edildi!
+        <View style={styles.centerEmpty}>
+          <PatiMascot mood="happy" size={145} />
+          <Text style={[styles.doneTitle, { color: theme.text }]}>
+            Güzel Pratik! Bir Tur Daha 💪
           </Text>
           <Text style={[styles.failDesc, { color: theme.textSecondary }]}>
-            <Text style={{ fontWeight: '900', color: theme.danger }}>
+            Bu turda{' '}
+            <Text style={{ fontWeight: '900', color: '#F59E0B' }}>
               {sessionMistakes} yanlış
             </Text>{' '}
-            yaptığın için test anında iptal edildi. Geçmek için en fazla{' '}
-            {failAtMistakes - 1} yanlış yapabilirsin.
+            yaptın ({correctCount}/{questions.length} · %{pct}). Dersi tamamlamak için en fazla{' '}
+            {failAtMistakes - 1} yanlışla geçmelisin.
           </Text>
-
-          {lastFailedDetail && (
-            <View
-              style={[
-                styles.failNote,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.danger,
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                },
-              ]}
-            >
-              <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '900' }}>
-                SON YANLIŞININ DOĞRU CEVABI
-              </Text>
-              <Text style={{ color: theme.primaryDark, fontSize: 13.5, fontWeight: '900' }}>
-                ✓ {lastFailedDetail.correctAnswer}
-              </Text>
-              <Text style={{ color: theme.text, fontSize: 12.5, lineHeight: 18 }}>
-                {lastFailedDetail.explanation}
-              </Text>
-              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>
-                📚 Kaynak: {lastFailedDetail.source}
-              </Text>
-            </View>
-          )}
 
           <View
             style={[
               styles.failNote,
-              { backgroundColor: theme.dangerSoft, borderColor: theme.danger, marginTop: 10 },
+              { backgroundColor: theme.warningSoft, borderColor: '#F59E0B' },
             ]}
           >
-            <Ionicons name="shuffle" size={20} color={theme.danger} />
-            <Text style={{ flex: 1, color: theme.text, fontSize: 12.5, fontWeight: '700' }}>
-              Baştan başladığında sorular ve şıklar tamamen farklı sırada karışık gelecek!
+            <Ionicons name="shuffle" size={20} color="#D97706" />
+            <Text style={{ flex: 1, color: theme.text, fontSize: 13, fontWeight: '700' }}>
+              Soruları artık biliyorsun! Karışık sırayla baştan başlayıp bu dersi rahatça geçebilirsin.
             </Text>
           </View>
-        </ScrollView>
+        </View>
 
         <View style={[styles.bottomBar, { gap: 10, paddingBottom: bottomInset + 8 }]}>
           <DuoButton
@@ -424,6 +376,7 @@ export const LessonQuizScreen: React.FC = () => {
     : 'sad';
 
   const livesLeft = Math.max(0, failAtMistakes - sessionMistakes);
+  const isRunFailed = enforceFailRule && sessionMistakes >= failAtMistakes;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
@@ -438,7 +391,7 @@ export const LessonQuizScreen: React.FC = () => {
             style={[
               styles.progressFill,
               {
-                backgroundColor: theme.primary,
+                backgroundColor: isRunFailed ? '#F59E0B' : theme.primary,
                 width: `${((index + (checked ? 1 : 0)) / questions.length) * 100}%`,
               },
             ]}
@@ -469,13 +422,42 @@ export const LessonQuizScreen: React.FC = () => {
 
         {enforceFailRule && (
           <View style={styles.heartsInline}>
-            <Ionicons name="heart" size={19} color="#FF4B4B" />
-            <Text style={{ color: '#FF4B4B', fontWeight: '900', fontSize: 15 }}>
+            <Ionicons name="heart" size={19} color={isRunFailed ? '#94A3B8' : '#FF4B4B'} />
+            <Text style={{ color: isRunFailed ? '#94A3B8' : '#FF4B4B', fontWeight: '900', fontSize: 15 }}>
               {livesLeft}
             </Text>
           </View>
         )}
       </View>
+
+      {/* Non-intrusive Motivating Top Banner when mistake limit (2+) is reached */}
+      {isRunFailed && (
+        <Pressable
+          onPress={restartLesson}
+          style={[
+            styles.failTopBanner,
+            {
+              backgroundColor: theme.isDark ? '#3B250B' : '#FEF3C7',
+              borderColor: '#F59E0B',
+            },
+          ]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.isDark ? '#FDE68A' : '#92400E', fontWeight: '900', fontSize: 12.5 }}>
+              ⚡ {sessionMistakes} yanlış oldu — Bu tur geçilmez
+            </Text>
+            <Text style={{ color: theme.isDark ? '#FCD34D' : '#B45309', fontWeight: '600', fontSize: 11, marginTop: 1 }}>
+              Pratiğe devam edebilir veya hemen karışık baştan başlayabilirsin
+            </Text>
+          </View>
+          <View style={styles.restartPillBtn}>
+            <Ionicons name="refresh" size={14} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11.5 }}>
+              Baştan Başla
+            </Text>
+          </View>
+        </Pressable>
+      )}
 
       <ScrollView contentContainerStyle={styles.content}>
         {current.isMistakeRetry && (
@@ -666,6 +648,26 @@ const styles = StyleSheet.create({
   progressBg: { flex: 1, height: 13, borderRadius: 99, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 99 },
   heartsInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  failTopBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 14,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  restartPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#D97706',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
   content: { padding: 18, paddingBottom: 32 },
   retryPill: {
     flexDirection: 'row',

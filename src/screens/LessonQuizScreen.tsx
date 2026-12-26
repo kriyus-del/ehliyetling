@@ -36,6 +36,8 @@ import {
   getSignQuizQuestions,
   getSubjectQuizQuestions,
   QuizQuestion,
+  shuffleArray,
+  shuffleQuestionOptions,
 } from '../utils/questionGenerator';
 import { playSound } from '../utils/sound';
 import { speakTurkishQuestion, stopSpeaking } from '../utils/speech';
@@ -65,39 +67,43 @@ export const LessonQuizScreen: React.FC = () => {
   const bottomInset = Math.max(insets.bottom, 20);
   const [attemptSeed, setAttemptSeed] = useState(0);
   const [speaking, setSpeaking] = useState(false);
+  const [lastFailedDetail, setLastFailedDetail] = useState<{
+    questionText: string;
+    correctAnswer: string;
+    explanation: string;
+    source: string;
+  } | null>(null);
 
-  // Snapshot mistakes & seen questions at attempt start: unseen questions come FIRST!
+  // Snapshot mistakes & seen questions at attempt start: unseen first, ALWAYS shuffled order & options!
   const questions = useMemo<QuizQuestion[]>(() => {
     const pastMistakes = progress.mistakeQuestionIds;
     const seen = progress.seenQuestionIds ?? [];
-    if (mode === 'lesson' && lessonId) return getLessonQuestions(lessonId, pastMistakes, seen);
-    if (mode === 'signs') return getSignQuizQuestions(signCategory ?? 'all', 10, pastMistakes, seen);
-    if (mode === 'dashboard') return getDashboardQuizQuestions(10, pastMistakes, seen);
-    if (mode === 'weakest' && subject) return getSubjectQuizQuestions(subject, 10, pastMistakes, seen);
-    if (mode === 'mixed') return getMixedMasteryQuestions(15, pastMistakes, seen);
-    if (mode === 'challenge') {
-      return getSelfImproveChallengeQuestions(12, subject ?? 'ilkyardim', pastMistakes, seen);
-    }
-    if (mode === 'mistakes') {
-      return pastMistakes
+    let picked: QuizQuestion[] = [];
+    if (mode === 'lesson' && lessonId) picked = getLessonQuestions(lessonId, pastMistakes, seen);
+    else if (mode === 'signs') picked = getSignQuizQuestions(signCategory ?? 'all', 10, pastMistakes, seen);
+    else if (mode === 'dashboard') picked = getDashboardQuizQuestions(10, pastMistakes, seen);
+    else if (mode === 'weakest' && subject) picked = getSubjectQuizQuestions(subject, 10, pastMistakes, seen);
+    else if (mode === 'mixed') picked = getMixedMasteryQuestions(15, pastMistakes, seen);
+    else if (mode === 'challenge') {
+      picked = getSelfImproveChallengeQuestions(12, subject ?? 'ilkyardim', pastMistakes, seen);
+    } else if (mode === 'mistakes') {
+      picked = pastMistakes
         .map((id) => findQuestionById(id))
         .filter((q): q is QuizQuestion => !!q)
         .map((q) => ({ ...q, isMistakeRetry: true }));
-    }
-    if (mode === 'motion') {
-      return getMotionVideoQuestions();
-    }
-    if (mode === 'bookmarks') {
-      return progress.bookmarkedQuestionIds
+    } else if (mode === 'motion') {
+      picked = getMotionVideoQuestions();
+    } else if (mode === 'bookmarks') {
+      picked = progress.bookmarkedQuestionIds
         .map((id) => findQuestionById(id))
         .filter((q): q is QuizQuestion => !!q);
     }
-    return [];
+    return shuffleArray(picked).map(shuffleQuestionOptions);
   }, [mode, lessonId, signCategory, attemptSeed]);
 
-  // Passing rule: allow up to 2 mistakes (or 30% of questions); 3+ mistakes => FAIL & must restart!
-  const maxAllowedMistakes = useMemo(
-    () => Math.max(2, Math.floor(questions.length * 0.3)),
+  // Strict immediate-cancel mistake limit: 2 mistakes cancels standard tests immediately (3 for 12-15q mastery)
+  const failAtMistakes = useMemo(
+    () => (questions.length >= 12 ? 3 : 2),
     [questions.length]
   );
 
@@ -179,6 +185,7 @@ export const LessonQuizScreen: React.FC = () => {
     setSessionMistakes(0);
     setBonusXp(0);
     setCombo(0);
+    setLastFailedDetail(null);
     setFinished('none');
     setAttemptSeed((s) => s + 1);
   };
@@ -212,11 +219,11 @@ export const LessonQuizScreen: React.FC = () => {
     if (selected === null) return;
     stopSpeaking();
     setSpeaking(false);
-    setChecked(true);
     const right = selected === current.correctIndex;
     recordAnswer(current.id, right, current.subject);
 
     if (right) {
+      setChecked(true);
       setCorrectCount((c) => c + 1);
       setCombo((c) => c + 1);
       if (current.isMistakeRetry) {
@@ -225,31 +232,36 @@ export const LessonQuizScreen: React.FC = () => {
       playSound('correct', soundOn);
       triggerSuccessHaptic(hapticsOn);
     } else {
+      const nextMistakes = sessionMistakes + 1;
       setCombo(0);
-      setSessionMistakes((m) => m + 1);
+      setSessionMistakes(nextMistakes);
       if (mode === 'lesson' && !devMode) {
         spendHeart();
       }
       playSound('wrong', soundOn);
       triggerErrorHaptic(hapticsOn);
+
+      // Instant cancel the exact moment the user hits the mistake limit (e.g. 2nd mistake)!
+      const outOfHearts = mode === 'lesson' && !devMode && progress.hearts - 1 <= 0;
+      if (enforceFailRule && (nextMistakes >= failAtMistakes || outOfHearts)) {
+        setLastFailedDetail({
+          questionText: current.text,
+          correctAnswer: current.options[current.correctIndex],
+          explanation: current.explanation,
+          source: getQuestionSource(current),
+        });
+        setFinished('failed');
+        return;
+      }
+
+      setChecked(true);
     }
   };
 
   const handleContinue = () => {
-    // Immediate fail if user exceeded allowed mistakes OR ran out of hearts mid-lesson!
-    if (
-      enforceFailRule &&
-      (sessionMistakes > maxAllowedMistakes || (mode === 'lesson' && progress.hearts <= 0))
-    ) {
-      playSound('wrong', soundOn);
-      triggerErrorHaptic(hapticsOn);
-      setFinished('failed');
-      return;
-    }
-
     if (index + 1 >= questions.length) {
       const ratio = correctCount / questions.length;
-      const passed = !enforceFailRule || ratio >= 0.7;
+      const passed = !enforceFailRule || sessionMistakes < failAtMistakes;
 
       if (!passed) {
         playSound('wrong', soundOn);
@@ -277,29 +289,66 @@ export const LessonQuizScreen: React.FC = () => {
     }
   };
 
-  // FAIL SCREEN: Too many mistakes -> Must restart from scratch!
+  // FAIL SCREEN: Mistake limit reached -> Immediate cancel & reshuffled restart!
   if (finished === 'failed') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-        <View style={styles.centerEmpty}>
-          <PatiMascot mood="sad" size={165} />
+        <ScrollView contentContainerStyle={styles.centerEmpty}>
+          <PatiMascot mood="sad" size={140} />
           <Text style={[styles.doneTitle, { color: theme.danger }]}>
-            Testi Geçemedin!
+            Test İptal Edildi!
           </Text>
           <Text style={[styles.failDesc, { color: theme.textSecondary }]}>
-            Bu testte <Text style={{ fontWeight: '900', color: theme.danger }}>{sessionMistakes} yanlış</Text> yaptın. Geçmek için en fazla {maxAllowedMistakes} yanlış yapabilirsin (en az %70 başarı).
+            <Text style={{ fontWeight: '900', color: theme.danger }}>
+              {sessionMistakes} yanlış
+            </Text>{' '}
+            yaptığın için test anında iptal edildi. Geçmek için en fazla{' '}
+            {failAtMistakes - 1} yanlış yapabilirsin.
           </Text>
-          <View style={[styles.failNote, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}>
-            <Ionicons name="refresh-circle" size={20} color={theme.danger} />
-            <Text style={{ flex: 1, color: theme.text, fontSize: 13, fontWeight: '700' }}>
-              Merak etme! Yanlış yaptığın sorular kaydedildi — baştan başlayıp bu testi geçebilirsin!
+
+          {lastFailedDetail && (
+            <View
+              style={[
+                styles.failNote,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.danger,
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                },
+              ]}
+            >
+              <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '900' }}>
+                SON YANLIŞININ DOĞRU CEVABI
+              </Text>
+              <Text style={{ color: theme.primaryDark, fontSize: 13.5, fontWeight: '900' }}>
+                ✓ {lastFailedDetail.correctAnswer}
+              </Text>
+              <Text style={{ color: theme.text, fontSize: 12.5, lineHeight: 18 }}>
+                {lastFailedDetail.explanation}
+              </Text>
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>
+                📚 Kaynak: {lastFailedDetail.source}
+              </Text>
+            </View>
+          )}
+
+          <View
+            style={[
+              styles.failNote,
+              { backgroundColor: theme.dangerSoft, borderColor: theme.danger, marginTop: 10 },
+            ]}
+          >
+            <Ionicons name="shuffle" size={20} color={theme.danger} />
+            <Text style={{ flex: 1, color: theme.text, fontSize: 12.5, fontWeight: '700' }}>
+              Baştan başladığında sorular ve şıklar tamamen farklı sırada karışık gelecek!
             </Text>
           </View>
-        </View>
+        </ScrollView>
 
         <View style={[styles.bottomBar, { gap: 10, paddingBottom: bottomInset + 8 }]}>
           <DuoButton
-            title="TESTİ BAŞTAN BAŞLAT"
+            title="BAŞTAN BAŞLA (KARIŞIK)"
             color={theme.primary}
             shadowColor={theme.primaryDark}
             onPress={restartLesson}
@@ -374,7 +423,7 @@ export const LessonQuizScreen: React.FC = () => {
     ? 'celebrating'
     : 'sad';
 
-  const mistakesLeft = Math.max(0, maxAllowedMistakes - sessionMistakes);
+  const livesLeft = Math.max(0, failAtMistakes - sessionMistakes);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
@@ -422,7 +471,7 @@ export const LessonQuizScreen: React.FC = () => {
           <View style={styles.heartsInline}>
             <Ionicons name="heart" size={19} color="#FF4B4B" />
             <Text style={{ color: '#FF4B4B', fontWeight: '900', fontSize: 15 }}>
-              {mistakesLeft + 1}
+              {livesLeft}
             </Text>
           </View>
         )}
@@ -593,13 +642,7 @@ export const LessonQuizScreen: React.FC = () => {
           </Text>
 
           <DuoButton
-            title={
-              enforceFailRule && sessionMistakes > maxAllowedMistakes
-                ? 'SONUCU GÖR'
-                : index + 1 === questions.length
-                ? 'DERSİ BİTİR'
-                : 'DEVAM ET'
-            }
+            title={index + 1 === questions.length ? 'DERSİ BİTİR' : 'DEVAM ET'}
             color={isCorrect ? theme.primary : theme.danger}
             shadowColor={isCorrect ? theme.primaryDark : theme.dangerDark}
             onPress={handleContinue}

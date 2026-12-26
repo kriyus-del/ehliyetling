@@ -4,7 +4,9 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -25,6 +27,12 @@ import { SUBJECT_META } from '../data/curriculum';
 import { ExamAttempt, SubjectId } from '../types';
 import { triggerSuccessHaptic, triggerTapHaptic } from '../utils/haptics';
 import { playSound } from '../utils/sound';
+import {
+  APP_VERSION,
+  checkForGitHubUpdate,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO_URL,
+} from '../utils/updater';
 
 const REMINDER_HOURS = [9, 13, 18, 20, 21, 22];
 
@@ -55,8 +63,45 @@ export const ProfileScreen: React.FC = () => {
   const [selectedExam, setSelectedExam] = useState<ExamAttempt | null>(null);
   const [versionTaps, setVersionTaps] = useState(0);
   const [devPanelRevealed, setDevPanelRevealed] = useState(!!progress.settings.developerMode);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatusText, setUpdateStatusText] = useState<string | null>(null);
 
   const devMode = !!progress.settings.developerMode;
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    triggerTapHaptic(hapticsOn);
+    setCheckingUpdate(true);
+    setUpdateStatusText(null);
+    const res = await checkForGitHubUpdate();
+    setCheckingUpdate(false);
+
+    if (res.status === 'update_available') {
+      playSound('levelup', soundOn);
+      triggerSuccessHaptic(hapticsOn);
+      setUpdateStatusText(`Yeni sürüm hazır: v${res.latestVersion}`);
+      Alert.alert(
+        `Yeni Sürüm Mevcut! (v${res.latestVersion}) 🚀`,
+        `Mevcut sürümün: v${res.currentVersion}\nYeni sürüm: v${res.latestVersion}\n\nYeni APK'yı indirip mevcut uygulamanın üzerine kurabilirsin (ilerlemen silinmez).`,
+        [
+          { text: 'Daha Sonra', style: 'cancel' },
+          {
+            text: 'APK İndir & Güncelle',
+            onPress: () => {
+              Linking.openURL(res.downloadUrl || GITHUB_RELEASES_URL).catch(() => {});
+            },
+          },
+        ]
+      );
+    } else if (res.status === 'up_to_date') {
+      playSound('correct', soundOn);
+      triggerSuccessHaptic(hapticsOn);
+      setUpdateStatusText(`Uygulama güncel ✓ (v${res.currentVersion})`);
+    } else {
+      setUpdateStatusText(res.errorMessage ?? 'Kontrol edilemedi.');
+      Alert.alert('Güncelleme Kontrolü', res.errorMessage ?? 'İnternet bağlantısı bulunamadı.');
+    }
+  };
 
   const handleVersionTap = () => {
     triggerTapHaptic(hapticsOn);
@@ -637,10 +682,73 @@ export const ProfileScreen: React.FC = () => {
           </Text>
         </Pressable>
 
+        {/* GitHub Page & App Update Checker */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 14 },
+          ]}
+        >
+          <Text style={[styles.secTitle, { color: theme.text }]}>
+            Açık Kaynak & Güncellemeler
+          </Text>
+          <View style={styles.aboutRow}>
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic(hapticsOn);
+                Linking.openURL(GITHUB_REPO_URL).catch(() => {});
+              }}
+              style={[
+                styles.aboutBtn,
+                { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
+              ]}
+            >
+              <Ionicons name="logo-github" size={20} color={theme.text} />
+              <Text style={{ color: theme.text, fontWeight: '800', fontSize: 13 }}>
+                GitHub Sayfası
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleCheckUpdate}
+              disabled={checkingUpdate}
+              style={[
+                styles.aboutBtn,
+                {
+                  backgroundColor: theme.primarySoft,
+                  borderColor: theme.primary,
+                },
+              ]}
+            >
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color={theme.primaryDark} />
+              ) : (
+                <Ionicons name="cloud-download-outline" size={20} color={theme.primaryDark} />
+              )}
+              <Text style={{ color: theme.primaryDark, fontWeight: '900', fontSize: 13 }}>
+                {checkingUpdate ? 'Kontrol...' : 'Güncelleme Kontrol'}
+              </Text>
+            </Pressable>
+          </View>
+          {updateStatusText && (
+            <Text
+              style={{
+                color: theme.textSecondary,
+                fontSize: 12,
+                fontWeight: '700',
+                textAlign: 'center',
+                marginTop: 8,
+              }}
+            >
+              {updateStatusText}
+            </Text>
+          )}
+        </View>
+
         {/* Version Footer (5 taps unlocks Developer Mode!) */}
         <Pressable onPress={handleVersionTap} style={styles.versionFooter}>
           <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>
-            Ehliyetling · Sürüm 1.0.1 {devMode ? '· 🛠️ DEV' : ''}
+            Ehliyetling · Sürüm {APP_VERSION} {devMode ? '· 🛠️ DEV' : ''}
           </Text>
           {versionTaps >= 2 && versionTaps < 5 && !devMode && (
             <Text style={{ color: '#7C3AED', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
@@ -926,8 +1034,23 @@ const styles = StyleSheet.create({
   },
   versionFooter: {
     alignItems: 'center',
-    paddingVertical: 16,
-    marginTop: 4,
+    paddingVertical: 14,
+    marginTop: 2,
+  },
+  aboutRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  aboutBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderWidth: 1.5,
   },
   modalBackdrop: {
     flex: 1,

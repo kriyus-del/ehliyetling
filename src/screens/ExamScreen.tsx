@@ -124,7 +124,7 @@ export const ExamScreen: React.FC = () => {
         >
           <View style={{ flex: 1 }}>
             <Text style={[styles.miniHeading, { color: theme.text }]}>
-              🎬 Hareketli MEB Soruları (5 Video)
+              🎬 Hareketli MEB Soruları (8 Video)
             </Text>
             <Text style={{ color: theme.textSecondary, fontSize: 12.5, marginTop: 2 }}>
               Oynat / Tekrar İzle kavşak, yaya ve fermuar animasyonları

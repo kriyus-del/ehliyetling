@@ -19,7 +19,10 @@ export type MotionSceneId =
   | 'motion_left_turn_yield'
   | 'motion_ambulance_zipper'
   | 'motion_overtake_solid_line'
-  | 'motion_roundabout_entry';
+  | 'motion_roundabout_entry'
+  | 'motion_police_night_stop'
+  | 'motion_police_speed_up'
+  | 'motion_police_pull_over';
 
 interface MotionTrafficSceneProps {
   sceneId: MotionSceneId;
@@ -289,6 +292,65 @@ const RoadBackdrop: React.FC<{ sceneId: MotionSceneId }> = ({ sceneId }) => {
     );
   }
 
+  if (
+    sceneId === 'motion_police_night_stop' ||
+    sceneId === 'motion_police_speed_up' ||
+    sceneId === 'motion_police_pull_over'
+  ) {
+    const isNight = sceneId === 'motion_police_night_stop';
+    return (
+      <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 202.5" preserveAspectRatio="none">
+        {/* Sky */}
+        <Rect x={0} y={0} width={360} height={110} fill={isNight ? '#0B1120' : '#0EA5E9'} />
+        {/* Horizon & Asphalt */}
+        <Rect x={0} y={110} width={360} height={92.5} fill={isNight ? '#1E293B' : '#334155'} />
+        <Line x1={0} y1={110} x2={360} y2={110} stroke={isNight ? '#334155' : '#94A3B8'} strokeWidth={3} />
+        {/* Road lane markings */}
+        <Line x1={40} y1={202.5} x2={125} y2={114} stroke="#E2E8F0" strokeWidth={3} opacity={0.65} />
+        <Line x1={320} y1={202.5} x2={235} y2={114} stroke="#E2E8F0" strokeWidth={3} opacity={0.65} />
+        {isNight && (
+          <>
+            <Circle cx={55} cy={36} r={18} fill="#FDE047" opacity={0.14} />
+            <Circle cx={55} cy={36} r={6} fill="#FEF08A" opacity={0.85} />
+            <Circle cx={305} cy={36} r={18} fill="#FDE047" opacity={0.14} />
+            <Circle cx={305} cy={36} r={6} fill="#FEF08A" opacity={0.85} />
+          </>
+        )}
+        {/* Motion guide arc / arrow */}
+        {sceneId === 'motion_police_night_stop' && (
+          <Path
+            d="M 118 42 Q 152 24 182 42"
+            stroke="#EF4444"
+            strokeWidth={3}
+            strokeDasharray="5,4"
+            fill="none"
+            opacity={0.9}
+          />
+        )}
+        {sceneId === 'motion_police_speed_up' && (
+          <Path
+            d="M 248 76 Q 222 60 202 74"
+            stroke="#38BDF8"
+            strokeWidth={3.5}
+            strokeDasharray="6,4"
+            fill="none"
+            opacity={0.95}
+          />
+        )}
+        {sceneId === 'motion_police_pull_over' && (
+          <Path
+            d="M 225 78 Q 258 96 276 136"
+            stroke="#FACC15"
+            strokeWidth={3.5}
+            strokeDasharray="6,4"
+            fill="none"
+            opacity={0.95}
+          />
+        )}
+      </Svg>
+    );
+  }
+
   // motion_roundabout_entry
   return (
     <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 202.5" preserveAspectRatio="none">
@@ -484,6 +546,35 @@ export const MotionTrafficScene: React.FC<MotionTrafficSceneProps> = ({ sceneId 
     };
   });
 
+  // Scene 6: Traffic Police Night STOP (45 deg short vertical red wand wave)
+  const s6WandArm = useAnimatedStyle(() => {
+    const wave = Math.sin(t.value * Math.PI * 6) * 26;
+    return {
+      transform: [{ rotate: `${-16 + wave}deg` }],
+    };
+  });
+
+  // Scene 7: Traffic Police Speed Up (beckoning arm inward repeatedly)
+  const s7BeckonArm = useAnimatedStyle(() => {
+    const swing = Math.sin(t.value * Math.PI * 6) * 28;
+    return {
+      transform: [{ rotate: `${-18 - swing}deg` }],
+    };
+  });
+
+  // Scene 8: Traffic Police Pull Over (pointing down/right to shoulder)
+  const s8PullArm = useAnimatedStyle(() => {
+    const sweep = interpolate(
+      (t.value * 2) % 1,
+      [0, 0.5, 1],
+      [-15, 42, -15],
+      Extrapolation.CLAMP
+    );
+    return {
+      transform: [{ rotate: `${sweep}deg` }],
+    };
+  });
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.stage} onLayout={handleLayout}>
@@ -558,6 +649,61 @@ export const MotionTrafficScene: React.FC<MotionTrafficSceneProps> = ({ sceneId 
               <CarSprite color="#F97316" label="2" braking blinkVal={blink} />
             </Animated.View>
           </>
+        )}
+
+        {(sceneId === 'motion_police_night_stop' ||
+          sceneId === 'motion_police_speed_up' ||
+          sceneId === 'motion_police_pull_over') && (
+          <View style={styles.policeCenter}>
+            {/* Officer Torso, Head & Cap */}
+            <Svg width={120} height={150} viewBox="0 0 120 150">
+              {/* Legs */}
+              <Rect x={42} y={96} width={15} height={46} rx={5} fill="#0F172A" />
+              <Rect x={63} y={96} width={15} height={46} rx={5} fill="#0F172A" />
+              {/* Reflective Traffic Police Vest */}
+              <Rect x={34} y={48} width={52} height={52} rx={12} fill="#1E3A8A" />
+              <Rect x={37} y={50} width={46} height={44} rx={9} fill="#EAB308" />
+              <Rect x={37} y={66} width={46} height={6} fill="#F8FAFC" opacity={0.9} />
+              <Rect x={37} y={78} width={46} height={6} fill="#F8FAFC" opacity={0.9} />
+              {/* Head */}
+              <Circle cx={60} cy={31} r={14} fill="#FDBA74" />
+              {/* Police Cap */}
+              <Path d="M 44 24 Q 60 10 76 24 Z" fill="#F8FAFC" stroke="#1E3A8A" strokeWidth={2} />
+              <Rect x={46} y={23} width={28} height={4} rx={2} fill="#0F172A" />
+              {/* Static resting left arm (for night stop & speed up) */}
+              {sceneId !== 'motion_police_pull_over' && (
+                <Rect x={22} y={54} width={12} height={38} rx={6} fill="#1E3A8A" />
+              )}
+              {/* Extended pointing arm on left for pull_over */}
+              {sceneId === 'motion_police_pull_over' && (
+                <Rect x={4} y={54} width={34} height={12} rx={6} fill="#1E3A8A" />
+              )}
+            </Svg>
+
+            {/* Animated Right Arm + Red Light Wand for Night STOP */}
+            {sceneId === 'motion_police_night_stop' && (
+              <Animated.View style={[styles.policeArmPivotLeft, s6WandArm]}>
+                <View style={styles.redWand} />
+                <View style={styles.armUpper} />
+              </Animated.View>
+            )}
+
+            {/* Animated Right Arm Beckoning for Speed Up */}
+            {sceneId === 'motion_police_speed_up' && (
+              <Animated.View style={[styles.policeArmPivotRight, s7BeckonArm]}>
+                <View style={styles.armHorizontal} />
+                <View style={styles.whiteGlove} />
+              </Animated.View>
+            )}
+
+            {/* Animated Right Arm Sweeping to Shoulder for Pull Over */}
+            {sceneId === 'motion_police_pull_over' && (
+              <Animated.View style={[styles.policeArmPivotRight, s8PullArm]}>
+                <View style={styles.armHorizontal} />
+                <View style={styles.whiteGlove} />
+              </Animated.View>
+            )}
+          </View>
         )}
       </View>
 
@@ -725,5 +871,62 @@ const styles = StyleSheet.create({
     padding: 5,
     borderRadius: 8,
     backgroundColor: '#1E293B',
+  },
+  policeCenter: {
+    position: 'absolute',
+    inset: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 4,
+  },
+  policeArmPivotLeft: {
+    position: 'absolute',
+    left: '38%',
+    bottom: 84,
+    width: 14,
+    height: 58,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    transformOrigin: 'bottom center',
+  },
+  policeArmPivotRight: {
+    position: 'absolute',
+    left: '56%',
+    bottom: 82,
+    width: 58,
+    height: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    transformOrigin: 'left center',
+  },
+  armUpper: {
+    width: 11,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: '#1E3A8A',
+  },
+  redWand: {
+    width: 8,
+    height: 30,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#FCA5A5',
+    marginBottom: 2,
+  },
+  armHorizontal: {
+    width: 38,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#1E3A8A',
+  },
+  whiteGlove: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    marginLeft: -2,
   },
 });

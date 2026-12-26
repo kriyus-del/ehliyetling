@@ -7,6 +7,7 @@ import React from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { UpdateBanner } from './src/components/UpdateBanner';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { ExamRunnerScreen } from './src/screens/ExamRunnerScreen';
@@ -136,6 +137,7 @@ const RootNavigator: React.FC = () => {
               options={{ animation: 'slide_from_bottom' }}
             />
           </Stack.Navigator>
+          <UpdateBanner />
         </NavigationContainer>
       )}
     </>

@@ -23,10 +23,30 @@ export function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
+export function shuffleQuestionOptions<T extends Question>(q: T): T {
+  const indexed = q.options.map((text, idx) => ({
+    text,
+    isCorrect: idx === q.correctIndex,
+  }));
+  const shuffled = shuffleArray(indexed);
+  const nextCorrect = shuffled.findIndex((item) => item.isCorrect) as 0 | 1 | 2 | 3;
+  return {
+    ...q,
+    options: [
+      shuffled[0].text,
+      shuffled[1].text,
+      shuffled[2].text,
+      shuffled[3].text,
+    ],
+    correctIndex: nextCorrect,
+  };
+}
+
 /**
  * Smart non-repeating selector:
  * 1) Picks randomly from UNSEEN questions first
  * 2) If more are needed, fills with the OLDEST-seen questions (never what you just answered!)
+ * 3) Always shuffles the final batch AND shuffles all 4 answer choices so order never repeats!
  */
 export function pickFreshQuestions(
   pool: Question[],
@@ -38,14 +58,18 @@ export function pickFreshQuestions(
 
   const unseen = shuffleArray(pool.filter((q) => !seenOrder.has(q.id)));
   if (unseen.length >= count) {
-    return unseen.slice(0, count);
+    return shuffleArray(unseen.slice(0, count)).map(shuffleQuestionOptions);
   }
 
   const seenSortedOldestFirst = pool
     .filter((q) => seenOrder.has(q.id))
     .sort((a, b) => (seenOrder.get(a.id) ?? 0) - (seenOrder.get(b.id) ?? 0));
 
-  return [...unseen, ...seenSortedOldestFirst].slice(0, Math.min(count, pool.length));
+  const combined = [...unseen, ...seenSortedOldestFirst].slice(
+    0,
+    Math.min(count, pool.length)
+  );
+  return shuffleArray(combined).map(shuffleQuestionOptions);
 }
 
 export function buildSignQuestion(signId: string): Question {
@@ -122,7 +146,7 @@ export function injectPastMistakes(
     .map((id) => findQuestionById(id))
     .filter((q): q is Question => !!q)
     .slice(0, maxInject)
-    .map((q): QuizQuestion => ({ ...q, isMistakeRetry: true }));
+    .map((q): QuizQuestion => ({ ...shuffleQuestionOptions(q), isMistakeRetry: true }));
 
   if (candidates.length === 0) return base;
 
@@ -210,7 +234,9 @@ export function getSelfImproveChallengeQuestions(
 }
 
 export function getMotionVideoQuestions(): QuizQuestion[] {
-  return ALL_QUESTIONS.filter((q) => q.animatedScene?.startsWith('motion_'));
+  return shuffleArray(
+    ALL_QUESTIONS.filter((q) => q.animatedScene?.startsWith('motion_'))
+  ).map(shuffleQuestionOptions);
 }
 
 export function getLessonQuestions(

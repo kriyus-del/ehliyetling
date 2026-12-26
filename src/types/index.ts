@@ -21,7 +21,10 @@ export type AnimatedSceneId =
   | 'motion_left_turn_yield'
   | 'motion_ambulance_zipper'
   | 'motion_overtake_solid_line'
-  | 'motion_roundabout_entry';
+  | 'motion_roundabout_entry'
+  | 'motion_police_night_stop'
+  | 'motion_police_speed_up'
+  | 'motion_police_pull_over';
 
 export type PatiMood =
   | 'happy'

@@ -71,6 +71,8 @@ export const DEFAULT_PROGRESS: UserProgress = {
     dailyGoalMinutes: 10,
     examDateIso: null,
     developerMode: false,
+    mascotHatId: 'none',
+    mascotFrameId: 'classic',
   },
 };
 

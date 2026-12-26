@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/kriyus-del/ehliyetling/releases/latest">
-    <img src="https://img.shields.io/badge/Android%20APK-İndir%20(v1.0.3)-0A8F6B?style=for-the-badge&logo=android&logoColor=white" alt="Android APK İndir" />
+    <img src="https://img.shields.io/badge/Android%20APK-İndir%20(v1.1.0)-0A8F6B?style=for-the-badge&logo=android&logoColor=white" alt="Android APK İndir" />
   </a>
   <img src="https://img.shields.io/badge/Expo%20%2B%20React%20Native-TypeScript-1CB0F6?style=for-the-badge&logo=expo&logoColor=white" alt="Expo React Native" />
   <img src="https://img.shields.io/badge/Çevrimdışı-%25100%20Offline-FF9600?style=for-the-badge" alt="100% Offline" />
@@ -76,7 +76,9 @@
 ### ⭐ Yıldızlı Sorularım, Sesli Okuma & Kişiselleştirme
 - **⭐ Yıldızlı Sorularım:** Ders veya 50 soruluk deneme sırasında zorlandığın soruları yıldızla kaydet, listeden incele veya sadece yıldızlı sorulardan özel test çöz.
 - **🔊 Türkçe Sesli Soru Okuma (TTS):** Soruyu ve şıkları tek dokunuşla Türkçe dinle.
-- **🧭 Maskot Rota (60 FPS Lottie):** Ruh haline göre tepki veren akıcı Lottie maskot.
+- **🧭 Konuşan Maskot Rota & Gardırop:** 60 FPS Lottie maskot Rota'ya dokunduğunda MEB hap ipuçları verir; kazandığın XP'lerle şapkalar (🧢, 🎓, 👑, 🪖) ve parlayan çerçeveler (🔥, ⭐, 💎) açıp giydirebilirsin.
+- **⚡ Son 5 Dakika — Rakamlar & Tuzaklar Tablosu:** Sınav kapısında 2 dakikada göz atmalık tüm hız sınırları, metreler, promiller, ilk yardım sayıları ve 6 MEB tuzağı tek ekranda.
+- **🔔 Otomatik Güncelleme Kontrolü:** Yeni sürüm çıktığında uygulama içi üst bildirimle tek tıkla güncel APK'ya geçiş.
 - **📋 Direksiyon Sınavı Kontrol Listesi:** Kaput altı, bagaj, araç içi ve 5 parkur manevrası (paralel park, L park, 25 m geri, ani fren, yokuş kalkış) için işaretlenebilir rehber.
 - **🌙 Karanlık / Aydınlık Mod, Ses Efektleri, Titreşim, Günlük Hatırlatıcı, Sınav Geri Sayımı & Çevrimdışı JSON Yedekleme.**
 

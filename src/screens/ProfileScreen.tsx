@@ -24,6 +24,7 @@ import { ExamTrendChart } from '../components/ExamTrendChart';
 import { PatiMascot } from '../components/PatiMascot';
 import { useApp } from '../context/AppContext';
 import { SUBJECT_META } from '../data/curriculum';
+import { MASCOT_FRAMES, MASCOT_HATS } from '../data/mascotWardrobe';
 import { ExamAttempt, SubjectId } from '../types';
 import { triggerSuccessHaptic, triggerTapHaptic } from '../utils/haptics';
 import { playSound } from '../utils/sound';
@@ -65,6 +66,7 @@ export const ProfileScreen: React.FC = () => {
   const [devPanelRevealed, setDevPanelRevealed] = useState(!!progress.settings.developerMode);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatusText, setUpdateStatusText] = useState<string | null>(null);
+  const [rotaSpeech, setRotaSpeech] = useState<string | null>(null);
 
   const devMode = !!progress.settings.developerMode;
 
@@ -213,7 +215,11 @@ export const ProfileScreen: React.FC = () => {
             { backgroundColor: theme.surface, borderColor: theme.border },
           ]}
         >
-          <PatiMascot mood={readinessScore >= 70 ? 'cool' : 'happy'} size={86} />
+          <PatiMascot
+            mood={readinessScore >= 70 ? 'cool' : 'happy'}
+            size={86}
+            onSpeak={(tip) => setRotaSpeech(tip)}
+          />
           <View style={{ flex: 1 }}>
             <View style={[styles.lvlPill, { backgroundColor: theme.primarySoft }]}>
               <Text style={{ color: theme.primaryDark, fontWeight: '900', fontSize: 11 }}>
@@ -236,6 +242,139 @@ export const ProfileScreen: React.FC = () => {
             <Text style={{ color: theme.textSecondary, fontSize: 12.5, marginTop: 2 }}>
               Hazırlık: %{readinessScore} · Doğruluk: %{accuracy}
             </Text>
+          </View>
+        </View>
+
+        {rotaSpeech && (
+          <Pressable
+            onPress={() => setRotaSpeech(null)}
+            style={[
+              styles.rotaBubble,
+              { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+            ]}
+          >
+            <Text style={{ color: theme.primaryDark, fontSize: 12.5, fontWeight: '800', flex: 1, lineHeight: 18 }}>
+              💬 Rota: “{rotaSpeech}”
+            </Text>
+            <Ionicons name="close" size={16} color={theme.primaryDark} />
+          </Pressable>
+        )}
+
+        {/* Rota Wardrobe (XP-Unlocked Hats & Glowing Frames) */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <View style={styles.secHeadRow}>
+            <Text style={[styles.secTitle, { color: theme.text, marginBottom: 0 }]}>
+              👑 Rota Gardırobu
+            </Text>
+            <Text style={{ color: theme.textMuted, fontSize: 11.5, fontWeight: '800' }}>
+              {progress.xp} XP
+            </Text>
+          </View>
+          <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 4, marginBottom: 10 }}>
+            XP kazandıkça yeni şapkalar ve parlayan çerçeveler açılır! Rota’ya dokununca ipucu verir.
+          </Text>
+
+          <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '900', marginBottom: 6 }}>
+            AKSESUAR / ŞAPKA
+          </Text>
+          <View style={styles.wardrobeRow}>
+            {MASCOT_HATS.map((h) => {
+              const unlocked = devMode || progress.xp >= h.minXp;
+              const selected = (progress.settings.mascotHatId ?? 'none') === h.id;
+              return (
+                <Pressable
+                  key={h.id}
+                  onPress={() => {
+                    if (!unlocked) {
+                      triggerTapHaptic(hapticsOn);
+                      Alert.alert(
+                        `${h.emoji} ${h.label} Kilitli`,
+                        `Bu aksesuar ${h.minXp} XP’de açılır! (Şu an: ${progress.xp} XP)`
+                      );
+                      return;
+                    }
+                    triggerSuccessHaptic(hapticsOn);
+                    playSound('tap', soundOn);
+                    updateSettings({ mascotHatId: h.id });
+                  }}
+                  style={[
+                    styles.wardrobeChip,
+                    {
+                      backgroundColor: selected ? theme.primarySoft : theme.surfaceAlt,
+                      borderColor: selected ? theme.primary : theme.border,
+                      opacity: unlocked ? 1 : 0.55,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 20 }}>{unlocked ? h.emoji : '🔒'}</Text>
+                  <Text
+                    style={{
+                      color: selected ? theme.primaryDark : theme.text,
+                      fontSize: 10,
+                      fontWeight: '800',
+                      marginTop: 2,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {unlocked ? h.label.split(' ')[0] : `${h.minXp} XP`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '900', marginTop: 10, marginBottom: 6 }}>
+            ÇERÇEVE HALKA
+          </Text>
+          <View style={styles.wardrobeRow}>
+            {MASCOT_FRAMES.map((f) => {
+              const unlocked = devMode || progress.xp >= f.minXp;
+              const selected = (progress.settings.mascotFrameId ?? 'classic') === f.id;
+              return (
+                <Pressable
+                  key={f.id}
+                  onPress={() => {
+                    if (!unlocked) {
+                      triggerTapHaptic(hapticsOn);
+                      Alert.alert(
+                        `${f.emoji} ${f.label} Çerçeve Kilitli`,
+                        `Bu çerçeve ${f.minXp} XP’de açılır! (Şu an: ${progress.xp} XP)`
+                      );
+                      return;
+                    }
+                    triggerSuccessHaptic(hapticsOn);
+                    playSound('tap', soundOn);
+                    updateSettings({ mascotFrameId: f.id });
+                  }}
+                  style={[
+                    styles.wardrobeChip,
+                    {
+                      backgroundColor: selected ? f.glowColor : theme.surfaceAlt,
+                      borderColor: selected ? f.borderColor : theme.border,
+                      opacity: unlocked ? 1 : 0.55,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 18 }}>{unlocked ? f.emoji : '🔒'}</Text>
+                  <Text
+                    style={{
+                      color: selected ? f.borderColor : theme.text,
+                      fontSize: 10.5,
+                      fontWeight: '800',
+                      marginTop: 2,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {unlocked ? f.label : `${f.minXp} XP`}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -1050,6 +1189,28 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  rotaBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    marginBottom: 14,
+  },
+  wardrobeRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  wardrobeChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderRadius: 12,
     borderWidth: 1.5,
   },
   modalBackdrop: {

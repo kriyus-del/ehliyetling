@@ -34,6 +34,7 @@ export const HomeScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [questsOpen, setQuestsOpen] = useState(false);
+  const [rotaSpeech, setRotaSpeech] = useState<string | null>(null);
 
   const hapticsOn = progress.settings.hapticsEnabled;
   const soundOn = progress.settings.soundEnabled;
@@ -334,9 +335,25 @@ export const HomeScreen: React.FC = () => {
             </View>
             <PatiMascot
               mood={allLessonsCompleted || readinessScore >= 70 ? 'celebrating' : 'excited'}
-              size={56}
+              size={58}
+              onSpeak={(tip) => setRotaSpeech(tip)}
             />
           </View>
+
+          {rotaSpeech && (
+            <Pressable
+              onPress={() => setRotaSpeech(null)}
+              style={[
+                styles.speechBubble,
+                { backgroundColor: theme.primarySoft, borderColor: theme.primary },
+              ]}
+            >
+              <Text style={{ color: theme.primaryDark, fontSize: 12, fontWeight: '800', flex: 1, lineHeight: 17 }}>
+                💬 Rota: “{rotaSpeech}”
+              </Text>
+              <Ionicons name="close" size={15} color={theme.primaryDark} />
+            </Pressable>
+          )}
 
           {/* Clean 3-Shortcut Action Strip */}
           <View style={[styles.shortcutRow, { borderTopColor: theme.border }]}>
@@ -678,6 +695,16 @@ const styles = StyleSheet.create({
   pill: { paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 99 },
   readyTrack: { height: 9, borderRadius: 99, overflow: 'hidden' },
   readyFill: { height: '100%', borderRadius: 99 },
+  speechBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
   shortcutRow: {
     flexDirection: 'row',
     gap: 8,

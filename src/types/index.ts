@@ -123,6 +123,8 @@ export interface UserSettings {
   dailyGoalMinutes: number;
   examDateIso: string | null;
   developerMode?: boolean;
+  mascotHatId?: string;
+  mascotFrameId?: string;
 }
 
 export interface UserProgress {

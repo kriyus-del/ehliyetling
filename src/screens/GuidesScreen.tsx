@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { SwipeQuizDeck } from '../components/SwipeQuizDeck';
+import { CheatSheetTable } from '../components/CheatSheetTable';
 import { PatiMascot } from '../components/PatiMascot';
+import { SwipeQuizDeck } from '../components/SwipeQuizDeck';
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS, DRIVING_CHECKLIST, FLASHCARDS } from '../data/guides';
 import { triggerSuccessHaptic, triggerTapHaptic } from '../utils/haptics';
@@ -14,7 +15,7 @@ type GuideTab = 'flashcards' | 'driving' | 'badges';
 export const GuidesScreen: React.FC = () => {
   const { theme, progress, toggleDrivingCheckItem } = useApp();
   const [tab, setTab] = useState<GuideTab>('flashcards');
-  const [cardMode, setCardMode] = useState<'swipe' | 'list'>('swipe');
+  const [cardMode, setCardMode] = useState<'swipe' | 'cheatsheet' | 'list'>('swipe');
   const [expandedCard, setExpandedCard] = useState<string | null>(FLASHCARDS[0].id);
 
   const hapticsOn = progress.settings.hapticsEnabled;
@@ -108,6 +109,35 @@ export const GuidesScreen: React.FC = () => {
               <Pressable
                 onPress={() => {
                   triggerTapHaptic(hapticsOn);
+                  setCardMode('cheatsheet');
+                }}
+                style={[
+                  styles.subToggleBtn,
+                  {
+                    backgroundColor: cardMode === 'cheatsheet' ? theme.primarySoft : theme.surface,
+                    borderColor: cardMode === 'cheatsheet' ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="flash"
+                  size={15}
+                  color={cardMode === 'cheatsheet' ? theme.primaryDark : theme.textSecondary}
+                />
+                <Text
+                  style={{
+                    color: cardMode === 'cheatsheet' ? theme.primaryDark : theme.textSecondary,
+                    fontWeight: '800',
+                    fontSize: 12,
+                  }}
+                >
+                  Son 5 Dk
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  triggerTapHaptic(hapticsOn);
                   setCardMode('list');
                 }}
                 style={[
@@ -127,7 +157,7 @@ export const GuidesScreen: React.FC = () => {
                   style={{
                     color: cardMode === 'list' ? theme.primaryDark : theme.textSecondary,
                     fontWeight: '800',
-                    fontSize: 12.5,
+                    fontSize: 12,
                   }}
                 >
                   Özet Liste
@@ -137,6 +167,8 @@ export const GuidesScreen: React.FC = () => {
 
             {cardMode === 'swipe' ? (
               <SwipeQuizDeck />
+            ) : cardMode === 'cheatsheet' ? (
+              <CheatSheetTable />
             ) : (
               <View style={{ gap: 12 }}>
                 {FLASHCARDS.map((card) => {

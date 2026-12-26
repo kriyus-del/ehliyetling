@@ -22,6 +22,7 @@ import { DuoButton } from '../components/DuoButton';
 import { ExamPredictorCard } from '../components/ExamPredictorCard';
 import { ExamTrendChart } from '../components/ExamTrendChart';
 import { PatiMascot } from '../components/PatiMascot';
+import { UpdateModal } from '../components/UpdateModal';
 import { useApp } from '../context/AppContext';
 import { SUBJECT_META } from '../data/curriculum';
 import { MASCOT_FRAMES, MASCOT_HATS } from '../data/mascotWardrobe';
@@ -31,8 +32,8 @@ import { playSound } from '../utils/sound';
 import {
   APP_VERSION,
   checkForGitHubUpdate,
-  GITHUB_RELEASES_URL,
   GITHUB_REPO_URL,
+  UpdateCheckResult,
 } from '../utils/updater';
 
 const REMINDER_HOURS = [9, 13, 18, 20, 21, 22];
@@ -66,6 +67,7 @@ export const ProfileScreen: React.FC = () => {
   const [devPanelRevealed, setDevPanelRevealed] = useState(!!progress.settings.developerMode);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatusText, setUpdateStatusText] = useState<string | null>(null);
+  const [pendingUpdate, setPendingUpdate] = useState<UpdateCheckResult | null>(null);
   const [rotaSpeech, setRotaSpeech] = useState<string | null>(null);
 
   const devMode = !!progress.settings.developerMode;
@@ -82,26 +84,13 @@ export const ProfileScreen: React.FC = () => {
       playSound('levelup', soundOn);
       triggerSuccessHaptic(hapticsOn);
       setUpdateStatusText(`Yeni sürüm hazır: v${res.latestVersion}`);
-      Alert.alert(
-        `Yeni Sürüm Mevcut! (v${res.latestVersion}) 🚀`,
-        `Mevcut sürümün: v${res.currentVersion}\nYeni sürüm: v${res.latestVersion}\n\nYeni APK'yı indirip mevcut uygulamanın üzerine kurabilirsin (ilerlemen silinmez).`,
-        [
-          { text: 'Daha Sonra', style: 'cancel' },
-          {
-            text: 'APK İndir & Güncelle',
-            onPress: () => {
-              Linking.openURL(res.downloadUrl || GITHUB_RELEASES_URL).catch(() => {});
-            },
-          },
-        ]
-      );
+      setPendingUpdate(res);
     } else if (res.status === 'up_to_date') {
       playSound('correct', soundOn);
       triggerSuccessHaptic(hapticsOn);
       setUpdateStatusText(`Uygulama güncel ✓ (v${res.currentVersion})`);
     } else {
-      setUpdateStatusText(res.errorMessage ?? 'Kontrol edilemedi.');
-      Alert.alert('Güncelleme Kontrolü', res.errorMessage ?? 'İnternet bağlantısı bulunamadı.');
+      setUpdateStatusText(res.errorMessage ?? 'İnternet bağlantısı bulunamadı.');
     }
   };
 
@@ -854,17 +843,27 @@ export const ProfileScreen: React.FC = () => {
               style={[
                 styles.aboutBtn,
                 {
-                  backgroundColor: theme.primarySoft,
+                  backgroundColor: theme.isDark ? '#123626' : theme.primarySoft,
                   borderColor: theme.primary,
                 },
               ]}
             >
               {checkingUpdate ? (
-                <ActivityIndicator size="small" color={theme.primaryDark} />
+                <ActivityIndicator size="small" color={theme.isDark ? '#4ADE80' : theme.primaryDark} />
               ) : (
-                <Ionicons name="cloud-download-outline" size={20} color={theme.primaryDark} />
+                <Ionicons
+                  name="cloud-download-outline"
+                  size={20}
+                  color={theme.isDark ? '#4ADE80' : theme.primaryDark}
+                />
               )}
-              <Text style={{ color: theme.primaryDark, fontWeight: '900', fontSize: 13 }}>
+              <Text
+                style={{
+                  color: theme.isDark ? '#4ADE80' : theme.primaryDark,
+                  fontWeight: '900',
+                  fontSize: 13,
+                }}
+              >
                 {checkingUpdate ? 'Kontrol...' : 'Güncelleme Kontrol'}
               </Text>
             </Pressable>
@@ -896,6 +895,13 @@ export const ProfileScreen: React.FC = () => {
           )}
         </Pressable>
       </ScrollView>
+
+      {/* Modern Update Available Bottom Sheet */}
+      <UpdateModal
+        visible={!!pendingUpdate}
+        update={pendingUpdate}
+        onClose={() => setPendingUpdate(null)}
+      />
 
       {/* Edit Driver Name Modal */}
       <Modal

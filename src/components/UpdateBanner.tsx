@@ -15,6 +15,7 @@ import {
   GITHUB_RELEASES_URL,
   UpdateCheckResult,
 } from '../utils/updater';
+import { UpdateModal } from './UpdateModal';
 
 /**
  * Non-intrusive slide-down in-app notification banner shown at the top
@@ -25,6 +26,7 @@ export const UpdateBanner: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [update, setUpdate] = useState<UpdateCheckResult | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const translateY = useSharedValue(-160);
   const opacity = useSharedValue(0);
@@ -74,54 +76,73 @@ export const UpdateBanner: React.FC = () => {
     opacity: opacity.value,
   }));
 
-  if (!update || dismissed) return null;
+  if (!update) return null;
 
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[
-        styles.container,
-        { top: Math.max(insets.top, 12) + 8 },
-        animStyle,
-      ]}
-    >
-      <View style={styles.banner}>
-        <View style={styles.iconCircle}>
-          <Ionicons name="rocket" size={18} color="#FFFFFF" />
-        </View>
-
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title} numberOfLines={1}>
-            Yeni Güncelleme Hazır (v{update.latestVersion})
-          </Text>
-          <Text style={styles.sub} numberOfLines={1}>
-            Yeni APK’yı indirip üzerine kurabilirsin
-          </Text>
-        </View>
-
-        <Pressable
-          onPress={() => {
-            triggerTapHaptic(hapticsOn);
-            Linking.openURL(update.downloadUrl || GITHUB_RELEASES_URL).catch(() => {});
-            setDismissed(true);
-          }}
-          style={styles.updateBtn}
+    <>
+      {!dismissed && (
+        <Animated.View
+          pointerEvents="box-none"
+          style={[
+            styles.container,
+            { top: Math.max(insets.top, 12) + 8 },
+            animStyle,
+          ]}
         >
-          <Text style={styles.updateBtnTxt}>Güncelle</Text>
-        </Pressable>
+          <Pressable
+            onPress={() => {
+              triggerTapHaptic(hapticsOn);
+              setModalOpen(true);
+            }}
+            style={styles.banner}
+          >
+            <View style={styles.iconCircle}>
+              <Ionicons name="rocket" size={18} color="#FFFFFF" />
+            </View>
 
-        <Pressable
-          onPress={() => {
-            triggerTapHaptic(hapticsOn);
-            setDismissed(true);
-          }}
-          hitSlop={8}
-          style={styles.closeBtn}
-        >
-          <Ionicons name="close" size={18} color="#CBD5E1" />
-        </Pressable>
-      </View>
-    </Animated.View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title} numberOfLines={1}>
+                Yeni Güncelleme Hazır (v{update.latestVersion})
+              </Text>
+              <Text style={styles.sub} numberOfLines={1}>
+                Yenilikleri görmek veya güncellemek için dokun
+              </Text>
+            </View>
+
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic(hapticsOn);
+                Linking.openURL(update.downloadUrl || GITHUB_RELEASES_URL).catch(() => {});
+                setDismissed(true);
+              }}
+              style={styles.updateBtn}
+            >
+              <Text style={styles.updateBtnTxt}>Güncelle</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic(hapticsOn);
+                setDismissed(true);
+              }}
+              hitSlop={8}
+              style={styles.closeBtn}
+            >
+              <Ionicons name="close" size={18} color="#CBD5E1" />
+            </Pressable>
+          </Pressable>
+        </Animated.View>
+      )}
+
+      <UpdateModal
+        visible={modalOpen}
+        update={update}
+        onClose={() => {
+          setModalOpen(false);
+          setDismissed(true);
+        }}
+      />
+    </>
   );
 };
 
